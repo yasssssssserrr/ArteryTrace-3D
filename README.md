@@ -4,7 +4,7 @@ A just-for-fun research project for TopBrain 2026 TA36. It segments one CTA or M
 
 The selected ResEnc M checkpoint achieved **0.688 Dice** and **0.755 clDice** on local Fold 0. We started with one patient fold and one model because it was a manageable experiment to run for fun. The leaderboard methods give us ideas to try next, including targeted rare-artery sampling and ensembles. Matching or exceeding their results would take further experiments and evaluation on the official hidden test set.
 
-[Published model on Hugging Face](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-ta36) · [Local results and challenge leaderboard](docs/ta36-results.md) · [Model details and inference](docs/huggingface.md)
+[Published model on Hugging Face](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-ta36) · [Grand Challenge submission adapter](submission/topbrain-ta36/README.md) · [Local results and challenge leaderboard](docs/ta36-results.md) · [Model details and inference](docs/huggingface.md)
 
 ## Setup
 

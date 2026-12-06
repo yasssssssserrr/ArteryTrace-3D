@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+/model/arterytrace-3d-resencm-ta36/
+/model/*.tar.gz
+/test/output*/
+/test/real-input*/
+/dist/

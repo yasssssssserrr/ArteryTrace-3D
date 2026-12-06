@@ -1,0 +1,9 @@
+test/
+.git/
+.venv/
+model/
+*.tar.gz
+.github/
+docs/
+__pycache__/
+*.py[cod]
