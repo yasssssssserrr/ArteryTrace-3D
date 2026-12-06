@@ -15,17 +15,18 @@ Upload the folder contents to a **Model** repository. Keep the directory layout,
 | `fold_0/checkpoint_latest.pth` | Inference weights from the evaluated epoch 549 save |
 | `evaluation-summary.json`, `release.json` | Aggregate scores and SHA-256 provenance |
 
-The release is a hobby and noncommercial research artifact. The [TopBrain data terms](https://zenodo.org/records/21972006) require attribution and permission from the data owner for commercial use of the dataset. Check the terms for your planned distribution or use of the trained weights before making the model public. The GitHub code license covers the code.
+The release is a hobby and noncommercial research artifact. The [TopBrain data terms](https://zenodo.org/records/21972006) require attribution and permission from the data owner for commercial use of the dataset. The GitHub code license covers the code; it does not replace the data terms.
 
-1. Create a private model at [New Model](https://huggingface.co/new), for example `YOUR-HF-NAME/arterytrace-3d-resencm-ta36`.
-2. Authenticate with a write token from [Hugging Face Access Tokens](https://huggingface.co/settings/tokens). From the repository root, upload the prepared directory:
+The model has been published publicly as [Lopinx2/arterytrace-3d-resencm-ta36](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-ta36). The upload is recorded in [Hugging Face commit `c6be69c`](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-ta36/commit/c6be69cbb8afc03d7c82afb87caebe545bb6ff3b). The repository contains the inference checkpoint, model configuration, model card, and aggregate evaluation summary; it does not contain training scans or per-patient exports.
+
+To recreate the upload, authenticate with a write token from [Hugging Face Access Tokens](https://huggingface.co/settings/tokens), then run from the repository root:
 
    ```powershell
    uv tool install huggingface_hub
    hf auth login
-   hf upload YOUR-HF-NAME/arterytrace-3d-resencm-ta36 model-release/arterytrace-3d-resencm-ta36 .
+   hf upload Lopinx2/arterytrace-3d-resencm-ta36 model-release/arterytrace-3d-resencm-ta36 .
    ```
 
-3. Check **Files and versions** for the files above and **Model card** for the metrics and usage. [Hugging Face upload documentation](https://huggingface.co/docs/huggingface_hub/en/guides/upload#upload-from-the-cli)
+Check **Files and versions** for the files above and **Model card** for the metrics and usage. [Hugging Face upload documentation](https://huggingface.co/docs/huggingface_hub/en/guides/upload#upload-from-the-cli)
 
 The package contains no input scans, manual annotations, per-patient exports, split records, or training state. Its [model card](huggingface-model-card.md) has the inference command and input naming convention.
