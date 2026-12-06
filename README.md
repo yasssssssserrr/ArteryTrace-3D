@@ -12,7 +12,7 @@ The strongest local Fold 0 result is from **nnU-Net v2.8.1 ResEnc M**. It was tr
 
 These are local validation results, not hidden-test or leaderboard results. See [all Fold 0 metrics and challenge comparisons](docs/ta36-results.md) for per-modality scores, other experiments, and the reported challenge entries.
 
-The evaluated checkpoint is published on [Hugging Face](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-ta36). A Grand Challenge container and model package are prepared locally, but **have not been submitted to the challenge**. See the [submission guide](submission/topbrain-ta36/README.md).
+The evaluated checkpoint is published on [Hugging Face](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-ta36). The repository includes a Grand Challenge adapter and packaging scripts; its large upload archives are generated on demand. **No challenge submission has been made.** See the [submission guide](submission/topbrain-ta36/README.md).
 
 ## Inference overview
 
