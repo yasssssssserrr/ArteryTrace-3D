@@ -1,6 +1,21 @@
 # ArteryTrace-3D
 
-**A reproducible research project for 36-class whole-brain artery segmentation on CTA and MRA.** This is an independent, single-fold study for the TopBrain 2026 TA36 track, built for learning and experimentation. It is not a clinical product and has not been evaluated on the challenge's hidden test set.
+**ArteryTrace-3D turns a 3D CT or MR angiogram into a color-coded map of the brain’s arteries.** The model distinguishes 36 artery classes, and a browser viewer shows the predicted map in 3D or overlaid on the original scan. This is an independent research project for the TopBrain 2026 TA36 track.
+
+## See it in action
+
+![ArteryTrace viewer showing the released model’s color-coded 3D artery map on a held-out MR angiogram](docs/images/arterytrace-3d-demo.webp)
+
+*The released model’s prediction on a held-out MR angiogram. Each color identifies a predicted artery class.*
+
+<details>
+<summary>See the artery labels overlaid on the original scan</summary>
+
+![Predicted artery labels overlaid on axial, coronal, and sagittal slices of the same MR angiogram](docs/images/arterytrace-slice-demo.webp)
+
+</details>
+
+Example from the [TopBrain Challenge Data Release](https://doi.org/10.5281/zenodo.21972006), published by the TopBrain Challenge Organizers.
 
 ## Current result
 
