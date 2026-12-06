@@ -24,7 +24,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test_run.ps1
 
 The script builds the Linux/AMD64 CUDA 12.6 image, runs both modality interfaces with networking disabled and the challenge memory limit, and checks output geometry and label IDs. Device selection defaults to `auto`; use `-Device cpu` or `-Device cuda` to override it. This smoke check does not measure segmentation accuracy; use the official evaluator for that.
 
-Verified locally: both bundled interface fixtures pass in the final CUDA 12.6 Docker image, which is 3.78 GB and below the 10 GB container limit. Full held-out CTA and MRA volumes pass through the same adapter on the host's CUDA 12.8 GPU. A full held-out MRA also passed in the earlier CUDA 12.6 container build. A full held-out CTA ran out of export-worker RAM in Docker Desktop's 15 GB allocation, so the complete full-size CUDA 12.6 container path still needs validation on a machine with the challenge's larger memory allocation (up to 31 GB).
+Verified locally: both bundled interface fixtures pass in the final CUDA 12.6 Docker image. The saved upload archive is 3,765,428,765 bytes (3.51 GiB compressed). Docker reports the unpacked image at about 10.99 GB, so the platform's image-size accounting should be confirmed when uploads are available. Full held-out CTA and MRA volumes pass through the same adapter on the host's CUDA 12.8 GPU. A full held-out MRA also passed in the earlier CUDA 12.6 container build. A full held-out CTA ran out of export-worker RAM in Docker Desktop's 15 GB allocation, so the complete full-size CUDA 12.6 container path still needs validation on a machine with the challenge's larger memory allocation (up to 31 GB).
 
 ## Package for Grand Challenge
 
