@@ -1,0 +1,10 @@
+.venv/
+.venv-nnunet/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+data/
+runs/
+model-release/
+viewer/node_modules/

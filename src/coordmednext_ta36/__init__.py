@@ -1,0 +1,1 @@
+"""CoordMedNeXt-TA36."""

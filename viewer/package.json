@@ -1,0 +1,12 @@
+{
+  "name": "ta36-viewer",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@niivue/niivue": "0.69.0",
+    "vite": "6.4.1"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1"
+  }
+}

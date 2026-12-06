@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ArteryTrace | TA36 Scan Viewer</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M16 25V16m0 0-7-7m7 7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="9" cy="9" r="2" fill="currentColor"/><circle cx="23" cy="9" r="2" fill="currentColor"/><circle cx="16" cy="25" r="2" fill="currentColor"/>
+      </svg>
+      <span>ArteryTrace</span>
+      <span class="brand-divider">TopBrain TA36</span>
+    </div>
+    <div class="local"><span aria-hidden="true"></span> Local dataset</div>
+  </header>
+
+  <main>
+    <div class="page-heading">
+      <h1>Cerebral artery viewer</h1>
+      <p>Explore 36 artery labels on CTA and MRA scans.</p>
+    </div>
+
+    <div class="workspace">
+      <aside class="panel controls" aria-labelledby="scan-heading">
+        <div class="panel-heading">
+          <h2 id="scan-heading">Scan selection</h2>
+          <span id="case-count" class="muted"></span>
+        </div>
+
+        <div class="fields">
+          <div class="field">
+            <label for="modality">Modality</label>
+            <select id="modality" disabled>
+              <option value="all">CTA and MRA</option>
+              <option value="ct">CTA only</option>
+              <option value="mr">MRA only</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="case">Scan</label>
+            <select id="case" disabled><option>Loading scans…</option></select>
+          </div>
+          <div class="field">
+            <label for="source">Artery labels</label>
+            <select id="source" disabled><option value="reference">Reference annotation</option></select>
+            <p id="source-note" class="muted"></p>
+          </div>
+        </div>
+
+        <div id="slice-controls" class="fields slice-controls" hidden>
+          <div class="field">
+            <label for="plane">Slice orientation</label>
+            <select id="plane" disabled>
+              <option value="all">All three planes</option>
+              <option value="axial">Axial</option>
+              <option value="coronal">Coronal</option>
+              <option value="sagittal">Sagittal</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="range-label">
+              <label for="opacity">Label opacity</label>
+              <output id="opacity-value" for="opacity">80%</output>
+            </div>
+            <input id="opacity" type="range" min="0" max="100" step="5" value="80" disabled>
+          </div>
+        </div>
+      </aside>
+
+      <section class="panel viewer" aria-labelledby="view-title">
+        <div class="viewer-toolbar">
+          <div class="viewer-heading">
+            <h2 id="view-title">3D artery map</h2>
+            <p id="case-meta" class="muted">Waiting for scan</p>
+          </div>
+          <div class="viewer-actions">
+            <div class="view-switch" role="group" aria-label="View mode">
+              <button id="render" type="button" aria-pressed="true" disabled>3D arteries</button>
+              <button id="slices" type="button" aria-pressed="false" disabled>Scan slices</button>
+            </div>
+            <button id="reset" type="button" disabled>Reset view</button>
+          </div>
+        </div>
+        <div id="viewport" class="viewport" aria-busy="true">
+          <canvas id="gl" aria-label="Interactive scan and artery visualization" aria-describedby="view-hint"></canvas>
+          <div id="viewport-message" class="viewport-message" role="status">Preparing viewer…</div>
+        </div>
+        <div class="viewer-footer">
+          <p id="view-hint">Drag to rotate. Scroll to zoom.</p>
+          <p id="status" role="status"></p>
+        </div>
+      </section>
+    </div>
+    <footer class="page-footer">Research visualization. Colors distinguish artery labels.</footer>
+  </main>
+</body>
+</html>

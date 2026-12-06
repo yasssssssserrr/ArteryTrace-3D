@@ -1,0 +1,16 @@
+{
+  "seed": 2026,
+  "spacing_mm": [0.6, 0.6, 0.6],
+  "patch_size": [96, 96, 96],
+  "base_channels": 16,
+  "kernel_size": 5,
+  "coordinates": true,
+  "foreground_probability": 0.67,
+  "epochs": 100,
+  "steps_per_epoch": 250,
+  "learning_rate": 0.001,
+  "weight_decay": 0.01,
+  "overlap": 0.5,
+  "amp": true,
+  "class_balanced_loss": true
+}
