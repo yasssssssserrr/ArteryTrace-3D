@@ -4,9 +4,9 @@
 
 ## See it in action
 
-![ArteryTrace viewer showing the released model’s color-coded 3D artery map on a held-out MR angiogram](docs/images/arterytrace-3d-demo.webp)
+![Rotating 3D artery map predicted by the released model on a held-out MR angiogram](docs/images/arterytrace-3d-demo.webp)
 
-*The released model’s prediction on a held-out MR angiogram. Each color identifies a predicted artery class.*
+*Rotating 3D view of the released model’s prediction on a held-out MR angiogram (`topcow_mr_014`). Each color identifies a predicted artery class.*
 
 <details>
 <summary>See the artery labels overlaid on the original scan</summary>
