@@ -1,6 +1,6 @@
 # ArteryTrace-3D
 
-**ArteryTrace-3D turns a 3D CT or MR angiogram into a color-coded map of the brain’s arteries.** The model distinguishes 36 artery classes, and a browser viewer shows the predicted map in 3D or overlaid on the original scan. This is an independent research project for the TopBrain 2026 TA36 track.
+**ArteryTrace-3D turns a 3D CT or MR angiogram into a color-coded map of the brain’s arteries.** The model distinguishes 36 artery classes, and a browser viewer shows the predicted map in 3D or overlaid on the original scan. This is an independent research project for the TopBrain 2026 TA36 track and is not for clinical use.
 
 ## See it in action
 
@@ -15,7 +15,7 @@
 
 </details>
 
-Example from the [TopBrain Challenge Data Release](https://doi.org/10.5281/zenodo.21972006), published by the TopBrain Challenge Organizers.
+Example from the [TopBrain Challenge Data Release](https://doi.org/10.5281/zenodo.21972006), published by the TopBrain Challenge Organizers (these demo images follow the dataset's non-commercial terms, not the repo's MIT license).
 
 ## Current result
 
@@ -27,7 +27,7 @@ The strongest local Fold 0 result is from **nnU-Net v2.8.1 ResEnc M**. It was tr
 
 These are local validation results, not hidden-test or leaderboard results. See [all Fold 0 metrics and challenge comparisons](docs/ta36-results.md) for per-modality scores, other experiments, and the reported challenge entries.
 
-The evaluated checkpoint is published on [Hugging Face](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-ta36). The repository includes a Grand Challenge adapter and packaging scripts; its large upload archives are generated on demand. **No challenge submission has been made.** See the [submission guide](submission/topbrain-ta36/README.md).
+The evaluated checkpoint is published on [Hugging Face](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-ta36). The repository includes a Grand Challenge Docker inference adapter and packaging scripts, kept for local container inference and reproducibility; **TopBrain 2026 closed before a submission was made.** See the [container guide](submission/topbrain-ta36/README.md).
 
 ## Inference overview
 
