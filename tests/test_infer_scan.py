@@ -41,7 +41,7 @@ def test_infer_scan_preserves_geometry_and_validates_labels(tmp_path, monkeypatc
         pred.CopyInformation(staged)
         sitk.WriteImage(pred, str(out_dir / "case.nii.gz"))
 
-    monkeypatch.setattr(infer_scan, "find_predict_command", lambda: "fake-nnunet")
+    monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
     monkeypatch.setattr(infer_scan.subprocess, "run", fake_run)
 
     out_path = infer_scan.infer_scan(scan_path, model_dir=model_dir, device="cpu")
@@ -71,7 +71,7 @@ def test_infer_scan_rejects_bad_dimension_and_invalid_label(tmp_path, monkeypatc
         bad = np.full((4, 4, 4), 37, dtype=np.uint8)
         sitk.WriteImage(sitk.GetImageFromArray(bad), str(out_dir / "case.nii.gz"))
 
-    monkeypatch.setattr(infer_scan, "find_predict_command", lambda: "fake-nnunet")
+    monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
     monkeypatch.setattr(infer_scan.subprocess, "run", bad_label_run)
     with pytest.raises(RuntimeError, match="0..36"):
         infer_scan.infer_scan(img_3d, model_dir=model_dir, device="cpu")
@@ -92,7 +92,7 @@ def test_infer_scan_predicts_in_lps_and_restores_input_orientation(tmp_path, mon
         out_dir = Path(command[command.index("-o") + 1])
         sitk.WriteImage(sitk.Cast(staged == 7, sitk.sitkUInt8), str(out_dir / "case.nii.gz"))
 
-    monkeypatch.setattr(infer_scan, "find_predict_command", lambda: "fake-nnunet")
+    monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
     monkeypatch.setattr(infer_scan.subprocess, "run", fake_run)
     saved = sitk.ReadImage(str(infer_scan.infer_scan(scan_path, model_dir=model_dir, device="cpu")))
     assert saved.GetDirection() == img.GetDirection()
@@ -111,7 +111,7 @@ def test_local_model_uses_final_checkpoint_and_masks_tb56_by_modality(tmp_path, 
         out_dir = Path(command[command.index("-o") + 1])
         sitk.WriteImage(sitk.GetImageFromArray(labels), str(out_dir / "case.nii.gz"))
 
-    monkeypatch.setattr(infer_scan, "find_predict_command", lambda: "fake-nnunet")
+    monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
     monkeypatch.setattr(infer_scan.subprocess, "run", fake_run)
     with pytest.raises(ValueError, match="modality"):
         infer_scan.infer_scan(scan_path, model_dir=model_dir, device="cpu", max_label=56)

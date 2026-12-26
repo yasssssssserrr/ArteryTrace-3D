@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .config import FOLD, NUM_CLASSES, NUM_FOLDS, Config
+from .config import FOLD, NUM_FOLDS, Config
 from .geometry import (
     label_array,
     load_volume,
@@ -18,14 +18,7 @@ from .geometry import (
 )
 
 IMAGES_DIR = "imagesTr_topbrain"
-LABELS_DIR = "labelsTr_topbrain_v2_topaneu36class"
-TB56_LABELS_DIRS = (
-    "labelsTr_TB56",
-    "labelsTr_topbrain_v2",
-    "labelsTr_topbrain_v2_tb56",
-    "labelsTr_topbrain_56class",
-    "labelsTr_topbrain",
-)
+LABELS_DIRS = {"ta36": "labelsTr_topbrain_v2_topaneu36class", "tb56": "labelsTr_TB56"}
 IMAGE_NAME = re.compile(
     r"(?P<case>topcow_(?P<modality>ct|mr)_(?P<patient>[0-9]+))_0000\.nii\.gz"
 )
@@ -40,19 +33,9 @@ class Case:
     label: Path
 
 
-def resolve_labels_dir(root: Path, track: str = "ta36") -> Path:
-    if track == "ta36":
-        return root / LABELS_DIR
-    for candidate in TB56_LABELS_DIRS:
-        path = root / candidate
-        if path.is_dir():
-            return path
-    return root / TB56_LABELS_DIRS[0]
-
-
 def discover_cases(root: Path, track: str = "ta36") -> list[Case]:
     images = root / IMAGES_DIR
-    labels = resolve_labels_dir(root, track)
+    labels = root / LABELS_DIRS[track]
     if not images.is_dir() or not labels.is_dir():
         raise ValueError(f"Expected {IMAGES_DIR} and {labels.name} inside {root}")
     cases = []

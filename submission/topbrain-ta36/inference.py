@@ -90,10 +90,9 @@ def _infer(img: sitk.Image) -> sitk.Image:
                 f"Prediction shape {labels.shape} does not match input "
                 f"{input_shape}"
             )
-        max_label = 56 if os.environ.get("TOPBRAIN_TRACK", "ta36").lower() == "tb56" else 36
-        if labels.min() < 0 or labels.max() > max_label:
+        if labels.min() < 0 or labels.max() > 36:
             raise RuntimeError(
-                f"Predicted labels must be in 0..{max_label}, got "
+                f"Predicted labels must be in 0..36, got "
                 f"{labels.min()}..{labels.max()}"
             )
 

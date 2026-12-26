@@ -11,7 +11,7 @@ from monai.losses import DiceCELoss, DiceLoss
 from coordmednext_ta36.config import Config
 from coordmednext_ta36.data import (
     IMAGES_DIR,
-    LABELS_DIR,
+    LABELS_DIRS,
     discover_cases,
     fold_assignment,
     load_manifest,
@@ -27,7 +27,7 @@ from coordmednext_ta36.train import segmentation_loss, train
 def dataset(tmp_path):
     root = tmp_path / "release"
     (root / IMAGES_DIR).mkdir(parents=True)
-    (root / LABELS_DIR).mkdir()
+    (root / LABELS_DIRS["ta36"]).mkdir()
     # LPS storage and nonzero origin exercise orientation and native-grid output.
     affine = np.diag([-0.5, -0.5, 0.5, 1.0])
     angle = np.deg2rad(4)
@@ -47,7 +47,7 @@ def dataset(tmp_path):
                 root / IMAGES_DIR / f"{name}_0000.nii.gz",
             )
             nib.save(
-                nib.Nifti1Image(labels, affine), root / LABELS_DIR / f"{name}.nii.gz"
+                nib.Nifti1Image(labels, affine), root / LABELS_DIRS["ta36"] / f"{name}.nii.gz"
             )
     return root
 
@@ -194,8 +194,7 @@ def test_official_evaluator_and_oblique_round_trip(dataset, config, tmp_path):
         assert summary[group]["metrics"]["hd95_mm"]["mean"] == pytest.approx(0.0)
 
 
-def test_tb56_config_model_and_label_range(tmp_path):
-    from coordmednext_ta36.data import resolve_labels_dir
+def test_tb56_config_model_and_label_range():
     from coordmednext_ta36.model import CoordMedNeXt
 
     tb56_cfg = Config.load(Path(__file__).resolve().parents[1] / "configs" / "fold0-tb56.json")
@@ -215,9 +214,6 @@ def test_tb56_config_model_and_label_range(tmp_path):
     bad = np.full((4, 4, 4), 57, dtype=np.uint8)
     with pytest.raises(ValueError, match="0–56"):
         label_array(nib.Nifti1Image(bad, np.eye(4)), "tb56-bad", num_classes=57)
-
-    (tmp_path / "labelsTr_topbrain_v2").mkdir()
-    assert resolve_labels_dir(tmp_path, "tb56") == tmp_path / "labelsTr_topbrain_v2"
 
 
 def test_evaluator_checkout_must_match_recorded_revision(monkeypatch):

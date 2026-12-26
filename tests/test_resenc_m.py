@@ -62,78 +62,6 @@ def test_rejects_patient_in_both_groups(tmp_path):
         resenc_m.fold_cases(manifest)
 
 
-@pytest.mark.parametrize("centerline_dice, run_warm_start", [(0.75, True), (0.77, False)])
-def test_campaign_uses_results_to_decide_next_experiment(
-    tmp_path, monkeypatch, centerline_dice, run_warm_start,
-):
-    calls = []
-
-    def run_experiment(digest, validation, trainer, output):
-        calls.append(trainer)
-        dice = {
-            resenc_m.TRAINER: 0.60,
-            resenc_m.CENTERLINE_TRAINER: centerline_dice,
-            resenc_m.INITIALIZED_TRAINER: 0.80,
-        }[trainer]
-        return {group: {"metrics": {"dice": {"mean": dice}, "cldice": {"mean": 0.84}}}
-                for group in ("pooled", "ct", "mr")}
-
-    monkeypatch.setattr(resenc_m, "RUN", tmp_path)
-    monkeypatch.setattr(resenc_m, "run_experiment", run_experiment)
-    monkeypatch.setattr(
-        resenc_m, "evaluate_best_control",
-        lambda digest, validation: {
-            group: {"metrics": {"dice": {"mean": 0.61}, "cldice": {"mean": 0.83}}}
-            for group in ("pooled", "ct", "mr")
-        },
-    )
-    resenc_m.compare_experiments("split", ["topcow_mr_004"], extend=True)
-    expected = [resenc_m.TRAINER, resenc_m.CENTERLINE_TRAINER]
-    if run_warm_start:
-        expected.append(resenc_m.INITIALIZED_TRAINER)
-    assert calls == expected
-    result = json.loads((tmp_path / "comparison.json").read_bytes())
-    metric = result["scores"]["pooled"]["dice"]
-    assert metric["mean"]["best_control"] == 0.61
-    assert metric["mean"]["centerline_recall"] == centerline_dice
-    assert metric["change_from_control"]["centerline_recall"] == pytest.approx(centerline_dice - 0.60)
-
-
-def test_best_checkpoint_validation_preserves_final_validation(tmp_path, monkeypatch):
-    import os
-    from pathlib import Path
-
-    monkeypatch.setattr(resenc_m, "RUN", tmp_path)
-    monkeypatch.setenv("nnUNet_results", str(tmp_path / "results"))
-    fold = resenc_m.fold_directory(resenc_m.TRAINER)
-    fold.mkdir(parents=True)
-    (fold / "checkpoint_final.pth").write_bytes(b"final")
-    (fold / "checkpoint_best.pth").write_bytes(b"best")
-    predictions = fold / "validation"
-    predictions.mkdir()
-    (predictions / "topcow_ct_004.nii.gz").write_bytes(b"final mask")
-
-    def run(trainer, *flags):
-        assert trainer == resenc_m.TRAINER
-        assert flags == ("--val", "--val_best")
-        isolated = Path(os.environ["nnUNet_results"]) / fold.relative_to(tmp_path / "results")
-        assert isolated != fold
-        assert os.path.samefile(isolated / "checkpoint_best.pth", fold / "checkpoint_best.pth")
-        (isolated / "validation").mkdir()
-        (isolated / "validation/topcow_ct_004.nii.gz").write_bytes(b"best mask")
-
-    def evaluate(cache, masks, output):
-        assert (masks / "topcow_ct_004.nii.gz").read_bytes() == b"best mask"
-        output.mkdir()
-        (output / "summary.json").write_text('{"complete": true}')
-
-    monkeypatch.setattr(resenc_m, "train_fold", run)
-    monkeypatch.setattr(resenc_m, "evaluate_fold", evaluate)
-    assert resenc_m.evaluate_best_control("split", ["topcow_ct_004"]) == {"complete": True}
-    assert os.environ["nnUNet_results"] == str(tmp_path / "results")
-    assert (predictions / "topcow_ct_004.nii.gz").read_bytes() == b"final mask"
-
-
 def test_tb56_prepare_and_pretrained_weights_flag(tmp_path, monkeypatch):
     pytest.importorskip("topbrain25_eval.constants")
     manifest = paired_manifest(tmp_path)
@@ -285,16 +213,6 @@ def test_output_transfer_matches_classes_by_name(tmp_path):
         transfer_output_layers(network, {"background": 0, "BA": 1}, weights)
 
 
-@pytest.mark.parametrize("flags, uses_project_entry", [(("-pretrained_weights", "x.pth"), True), (("--c",), False)])
-def test_warm_start_runs_through_the_transfer_entry(monkeypatch, flags, uses_project_entry):
-    commands = []
-    monkeypatch.setenv("nnUNet_extTrainer", "")
-    monkeypatch.setattr(resenc_m.subprocess, "run", lambda command, **kwargs: commands.append(command))
-    resenc_m.train_fold("nnUNetTrainer_250epochs_NoMirroring", *flags)
-    assert any("train_ta36.py" in str(part) for part in commands[0]) == uses_project_entry
-    assert commands[0][-len(flags):] == list(flags)
-
-
 def test_side_swap_mirrors_the_scan_and_exchanges_paired_labels():
     labels = {"background": 0, "BA": 1, "R-M1": 2, "L-M1": 3}
     image = torch.arange(5.).view(1, 1, 1, 5)
@@ -310,7 +228,7 @@ def test_side_swap_mirrors_the_scan_and_exchanges_paired_labels():
     assert torch.equal(unchanged["segmentation"], segmentation)
 
 
-def test_resuming_a_side_swap_run_keeps_the_project_trainer(monkeypatch):
+def test_training_always_runs_through_the_project_entry(monkeypatch):
     commands = []
     monkeypatch.setenv("nnUNet_extTrainer", "")
     monkeypatch.setattr(resenc_m.subprocess, "run", lambda command, **kwargs: commands.append(command))

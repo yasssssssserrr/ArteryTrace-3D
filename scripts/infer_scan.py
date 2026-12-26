@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import SimpleITK as sitk
+import torch
 
 from coordmednext_ta36.geometry import mask_absent_vessels
 
@@ -30,32 +31,21 @@ def default_output_path(input_path: Path) -> Path:
     return input_path.with_name(f"{input_path.stem}_arteries{ext}")
 
 
-def _nnunet_bin() -> Path:
-    return ROOT / ".venv-nnunet" / ("Scripts" if os.name == "nt" else "bin")
-
-
-def find_predict_command() -> str:
-    on_path = shutil.which("nnUNetv2_predict_from_modelfolder")
+def find_tool(name: str) -> str:
+    on_path = shutil.which(name)
     if on_path:
         return on_path
-    exe = "nnUNetv2_predict_from_modelfolder.exe" if os.name == "nt" else "nnUNetv2_predict_from_modelfolder"
-    local = _nnunet_bin() / exe
+    local = ROOT / ".venv-nnunet" / ("Scripts" if os.name == "nt" else "bin") / name
+    if os.name == "nt":
+        local = local.with_name(f"{name}.exe")
     if local.is_file():
         return str(local)
-    raise FileNotFoundError(
-        "nnUNetv2_predict_from_modelfolder not found on PATH or in .venv-nnunet. "
-        "Install nnunetv2==2.8.1 (see README.md)."
-    )
+    raise FileNotFoundError(f"{name} not found on PATH or in .venv-nnunet. Install nnunetv2==2.8.1 (see README.md).")
 
 
 def select_device(requested: str) -> str:
     if requested == "cpu":
         return "cpu"
-    try:
-        import torch
-    except ImportError:
-        return "cuda" if requested == "cuda" else "cpu"
-
     if not torch.cuda.is_available():
         if requested == "cuda":
             raise RuntimeError("CUDA was requested but is unavailable")
@@ -77,7 +67,7 @@ def find_checkpoint(model_dir: Path) -> str | None:
     return next((name for name in CHECKPOINTS if (model_dir / "fold_0" / name).is_file()), None)
 
 
-def ensure_model(model_dir: Path, repo_id: str = HF_REPO_ID) -> Path:
+def ensure_model(model_dir: Path) -> Path:
     if find_checkpoint(model_dir):
         return model_dir
     if model_dir.resolve() != DEFAULT_MODEL_DIR.resolve():
@@ -86,27 +76,9 @@ def ensure_model(model_dir: Path, repo_id: str = HF_REPO_ID) -> Path:
             f"fold_0/{' or fold_0/'.join(CHECKPOINTS)}"
         )
 
-    model_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        from huggingface_hub import snapshot_download
-    except ImportError:
-        hf_cli = shutil.which("hf") or str(_nnunet_bin() / ("hf.exe" if os.name == "nt" else "hf"))
-        if Path(hf_cli).is_file() or shutil.which(hf_cli):
-            subprocess.run([hf_cli, "download", repo_id, "--local-dir", str(model_dir)], check=True)
-        else:
-            raise RuntimeError(
-                f"Model files not found in {model_dir} and huggingface_hub is not installed. "
-                f"Install huggingface_hub or download manually with: "
-                f"hf download {repo_id} --local-dir {model_dir}"
-            ) from None
-    else:
-        print(f"Downloading {repo_id} to {model_dir} ...")
-        snapshot_download(
-            repo_id=repo_id,
-            local_dir=str(model_dir),
-            allow_patterns=list(RELEASE_FILES),
-        )
-
+    # The hf tool is installed with nnU-Net's own dependencies.
+    subprocess.run([find_tool("hf"), "download", HF_REPO_ID, *RELEASE_FILES, "--local-dir", str(model_dir)],
+                   check=True)
     if not find_checkpoint(model_dir):
         raise FileNotFoundError(f"Incomplete model folder at {model_dir}; expected {RELEASE_FILES}")
     return model_dir
@@ -131,7 +103,7 @@ def infer_scan(
 
     resolved_model = ensure_model(model_dir)
     checkpoint = find_checkpoint(resolved_model)
-    predict_cmd = find_predict_command()
+    predict_cmd = find_tool("nnUNetv2_predict_from_modelfolder")
     resolved_device = select_device(device)
     target = output_path or default_output_path(input_path)
 

@@ -2,7 +2,7 @@
 
 The project goal is to approach podium-level artery segmentation on CTA and MRA. ResEnc M is the backbone and the from-scratch run is the control for measuring improvements.
 
-The 2026 assessment specifies twelve equally weighted metrics. The verified TA36 leaderboard and our stopped ResEnc M checkpoint scores are in [TA36 results](ta36-results.md). The campaign script uses the third-place entry's **0.763 Dice and 0.834 clDice** as thresholds to sequence its local experiments. [2026 scoring rules](https://topbrain2026.grand-challenge.org/assessment/)
+The 2026 assessment specifies twelve equally weighted metrics. The verified TA36 leaderboard and our stopped ResEnc M checkpoint scores are in [TA36 results](ta36-results.md). The third-place entry's **0.763 Dice and 0.834 clDice** are the reference for local experiments. [2026 scoring rules](https://topbrain2026.grand-challenge.org/assessment/)
 
 The 2025 leading CTA entry (UZH) reported **79.1% Dice, 83.3% clDice and 67.8% side-road F1**. The leading MRA entry (KDH) reported **81.4%, 86.3% and 85.3%**, respectively. These give modality-specific targets for development. The earlier label sets and hidden test cohort differ from local Fold 0. [2025 challenge report, Table 3](https://www.medrxiv.org/content/10.64898/2026.05.28.26354312v1.full)
 
@@ -35,5 +35,5 @@ The fragment ablation applies one rule to the archived balanced predictions. It 
 On Fold 0, the rule reduced pooled connected-component error from **9.64 to 4.89** and invalid neighbors from **0.361 to 0.189**. Pooled Dice moved from 51.52% to 51.69% and clDice from 56.72% to 57.93%. CTA side-road F1 stayed at 32.72%. MRA side-road F1 fell from 61.03% to 60.29%. Keep this as an ablation and verify branch retention on independent patients before using the filter in a final recipe.
 
 ```powershell
-.venv/Scripts/python -m scripts.ta36_fragment_ablation --predictions runs/baselines/fold0-balanced/predictions --output runs/fold0-balanced-fragment-ablation
+.venv/Scripts/python -m scripts.ta36_fragment_ablation --predictions runs/fold0-balanced/predictions --output runs/fold0-balanced-fragment-ablation
 ```

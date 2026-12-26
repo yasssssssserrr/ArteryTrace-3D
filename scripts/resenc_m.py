@@ -1,15 +1,11 @@
 """Fold 0 comparison using the upstream nnU-Net v2 ResEnc M pipeline."""
 
 import argparse
-import hashlib
 import json
 import os
 import shutil
 import subprocess
-import sys
-import time
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import nibabel as nib
 from filelock import FileLock
@@ -56,37 +52,6 @@ def fold_cases(manifest):
     ):
         raise ValueError("Fold 0 requires complete, disjoint CTA/MRA patient groups")
     return {key: sorted(ids) for key, ids in groups.items()}
-
-
-def snapshot(name, manifest_hash, validation):
-    source = ROOT / "runs" / name
-    target = ROOT / "runs/baselines" / name
-    names = {f"{i}.nii.gz" for i in validation}
-    summary = json.loads((source / "evaluation/summary.json").read_bytes())
-    if summary["manifest_sha256"] != manifest_hash or {
-        p.name for p in (source / "predictions").iterdir()
-    } != names:
-        raise ValueError(f"{name} does not match the Fold 0 manifest")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if target.exists():
-        if (target / "evaluation/summary.json").read_bytes() != (
-            source / "evaluation/summary.json"
-        ).read_bytes():
-            raise ValueError(f"A different baseline already exists at {target}")
-        return
-    with TemporaryDirectory(dir=target.parent) as temp:
-        stage = Path(temp) / name
-        shutil.copytree(source / "evaluation", stage / "evaluation")
-        shutil.copytree(source / "predictions", stage / "predictions")
-        for filename in ("last.pt", "run.json"):
-            shutil.copy2(source / filename, stage / filename)
-        shutil.copy2(CACHE / "manifest.json", stage)
-        write_json(stage / "sha256.json", {
-            p.relative_to(stage).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in stage.rglob("*") if p.is_file()
-        })
-        stage.rename(target)
-    print(f"Archived {target}", flush=True)
 
 
 def nn(command, *args):
@@ -178,33 +143,16 @@ def prepare(manifest, digest, groups, raw, pre):
     (pre / "preprocessed.ok").touch()
 
 
-def wait_for_balanced():
-    status_file = ROOT / "runs/fold0-balanced-status.json"
-    print("Waiting for the balanced baseline's official evaluation", flush=True)
-    while True:
-        state = json.loads(status_file.read_bytes())
-        if state["phase"] == "complete":
-            return
-        if state["phase"] == "failed":
-            raise RuntimeError(f"Balanced baseline failed: {state}")
-        time.sleep(30)
-
-
 def fold_directory(trainer):
     return RUN / "results" / DATASET / f"{trainer}__{PLANS}__3d_fullres" / "fold_0"
 
 
 def train_fold(trainer, *flags):
     arguments = [DATASET_ID, "3d_fullres", "0", "-p", PLANS, "-tr", trainer, *flags]
-    stock_trainer = trainer in (TRAINER, "nnUNetTrainer_250epochs_NoMirroring")
-    if stock_trainer and "-pretrained_weights" not in flags:
-        nn("train", *arguments)
-    else:
-        trainers = ROOT / "scripts" / "nnunet_trainers"
-        os.environ["nnUNet_extTrainer"] = str(trainers)
-        python = NN_BIN / ("python.exe" if os.name == "nt" else "python")
-        subprocess.run([python, trainers / "train_ta36.py", *arguments],
-                       cwd=ROOT, check=True)
+    trainers = ROOT / "scripts" / "nnunet_trainers"
+    os.environ["nnUNet_extTrainer"] = str(trainers)
+    python = NN_BIN / ("python.exe" if os.name == "nt" else "python")
+    subprocess.run([python, trainers / "train_ta36.py", *arguments], cwd=ROOT, check=True)
 
 
 def checkpoint_flags(fold):
@@ -271,71 +219,6 @@ def run_experiment(digest, validation, trainer, output, pretrained_weights=None)
     return publish_evaluation(val, output, expected_masks)
 
 
-def evaluate_best_control(digest, validation):
-    output = RUN / "best-control"
-    expected_masks = {f"{case}.nii.gz" for case in validation}
-    finished = existing_evaluation(output, digest, expected_masks)
-    if finished is not None:
-        return finished
-    original = fold_directory(TRAINER)
-    results_root = os.environ["nnUNet_results"]
-    relative_fold = original.relative_to(results_root)
-    # nnU-Net writes best and final predictions to the same validation path.
-    with TemporaryDirectory(prefix="best-control-", dir=RUN) as temporary:
-        isolated = Path(temporary) / relative_fold
-        isolated.mkdir(parents=True)
-        for name in ("checkpoint_final.pth", "checkpoint_best.pth"):
-            os.link(original / name, isolated / name)
-        os.environ["nnUNet_results"] = temporary
-        try:
-            train_fold(TRAINER, "--val", "--val_best")
-        finally:
-            os.environ["nnUNet_results"] = results_root
-        return publish_evaluation(isolated / "validation", output, expected_masks)
-
-
-def compare_experiments(digest, validation, extend):
-    results = {"control": run_experiment(digest, validation, TRAINER, RUN)}
-    if extend:
-        results["best_control"] = evaluate_best_control(digest, validation)
-    results["centerline_recall"] = run_experiment(
-        digest, validation, CENTERLINE_TRAINER, RUN / "centerline-recall"
-    )
-
-    def save_comparison():
-        scores = {group: {} for group in ("pooled", "ct", "mr")}
-        for group in scores:
-            for metric, stat in results["control"][group]["metrics"].items():
-                means = {name: result[group]["metrics"][metric]["mean"]
-                         for name, result in results.items()}
-                base = stat["mean"]
-                scores[group][metric] = {
-                    "mean": means,
-                    "change_from_control": {
-                        name: value - base if base is not None and value is not None else None
-                        for name, value in means.items() if name != "control"
-                    },
-                }
-        write_json(RUN / "comparison.json", {
-            "manifest_sha256": digest,
-            "evaluator_revision": EVALUATOR_REVISION,
-            "scores": scores,
-        })
-
-    save_comparison()
-    # Published TA36 scores guide the next local experiment, not challenge ranking claims.
-    reached_reference = any(
-        result["pooled"]["metrics"]["dice"]["mean"] >= 0.763
-        and result["pooled"]["metrics"]["cldice"]["mean"] >= 0.834
-        for result in results.values()
-    )
-    if extend and not reached_reference:
-        results["vessel_initialization"] = run_experiment(
-            digest, validation, INITIALIZED_TRAINER, RUN / "vessel-initialization"
-        )
-        save_comparison()
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--track", choices=("ta36", "tb56"), default="ta36",
@@ -346,22 +229,16 @@ def main():
                         help="nnU-Net trainer name (e.g. nnUNetTrainer_250epochs_NoMirroring)")
     parser.add_argument("--run-name", type=run_name, default=None,
                         help="Folder under runs/ for this experiment (default: the track's folder)")
-    parser.add_argument("--after-balanced", action="store_true",
-                        help="Archive the active balanced run before starting GPU training")
     experiments = parser.add_mutually_exclusive_group()
     experiments.add_argument("--centerline-recall", action="store_true",
                              help="Run the separate TA36 centerline recall experiment")
     experiments.add_argument("--vessel-initialization", action="store_true",
                              help="Pretrain on binary vessels, then transfer to the TA36 model")
-    experiments.add_argument("--compare", action="store_true",
-                             help="Run or reuse the control, then run and compare centerline recall")
-    experiments.add_argument("--campaign", action="store_true",
-                             help="Compare both runs and add vessel initialization if below the reference")
     args = parser.parse_args()
     if args.pretrained_weights is not None and not args.pretrained_weights.is_file():
         raise FileNotFoundError(f"Pretrained weights not found: {args.pretrained_weights}")
     if args.pretrained_weights is not None:
-        if args.compare or args.campaign or args.centerline_recall or args.vessel_initialization:
+        if args.centerline_recall or args.vessel_initialization:
             parser.error("--pretrained-weights applies only to a plain --trainer run")
         check_pretrained_reader(args.pretrained_weights)
     global CACHE, RUN, DATASET, DATASET_ID
@@ -369,15 +246,10 @@ def main():
     if args.run_name is not None:
         RUN = ROOT / "runs" / args.run_name
     RUN.mkdir(parents=True, exist_ok=True)
-    compare = args.compare or args.campaign
-    if compare:
-        print("Waiting for exclusive access to the ResEnc M pipeline", flush=True)
-    with FileLock(RUN / "pipeline.lock", timeout=-1 if compare else 0):
+    with FileLock(RUN / "pipeline.lock", timeout=0):
         manifest, digest = load_manifest(CACHE)
         groups = fold_cases(manifest)
         validation = groups["validation"]
-        if (ROOT / "runs/fold0/evaluation/summary.json").is_file():
-            snapshot("fold0", digest, validation)
         for key, folder in (("nnUNet_raw", "raw"), ("nnUNet_preprocessed", "preprocessed"),
                             ("nnUNet_results", "results")):
             os.environ[key] = str(RUN / folder)
@@ -387,13 +259,7 @@ def main():
             os.environ[key] = "1"
         os.environ["nnUNet_compile"] = "false"
         prepare(manifest, digest, groups, RUN / "raw" / DATASET, RUN / "preprocessed" / DATASET)
-        if args.after_balanced:
-            wait_for_balanced()
-        if (ROOT / "runs/fold0-balanced/evaluation/summary.json").is_file():
-            snapshot("fold0-balanced", digest, validation)
-        if compare:
-            compare_experiments(digest, validation, extend=args.campaign)
-        elif args.centerline_recall:
+        if args.centerline_recall:
             run_experiment(digest, validation, CENTERLINE_TRAINER, RUN / "centerline-recall")
         elif args.vessel_initialization:
             run_experiment(digest, validation, INITIALIZED_TRAINER, RUN / "vessel-initialization")

@@ -5,15 +5,7 @@ your algorithm's infer_ct() and infer_mr() functions.
 It is meant to run within a container.
 main.py serves as the entrypoint for the docker container.
 
-To run the container locally, you can call the following bash script:
-
-  bash ./test_run.sh
-
-This will start the inference and reads from ./test/input and writes to ./test/output
-
-To save the container and prep it for upload to Grand-Challenge.org you can call:
-
-  bash ./save.sh
+README.md explains how to test the container locally and prepare it for upload.
 
 Any container that shows the same behaviour will do, this is purely an example of how one COULD do it.
 
