@@ -1,11 +1,16 @@
+import argparse
 import json
 
+import nibabel as nib
+import numpy as np
 import pytest
 
 from scripts import resenc_m
 
 
 def paired_manifest(tmp_path):
+    lps = np.diag([-1, -1, 1, 1])
+    nib.save(nib.Nifti1Image(np.zeros((2, 2, 2), np.int16), lps), tmp_path / "image.nii.gz")
     return {
         "dataset_root": str(tmp_path),
         "patient_folds": [["004"]],
@@ -124,3 +129,127 @@ def test_best_checkpoint_validation_preserves_final_validation(tmp_path, monkeyp
     assert resenc_m.evaluate_best_control("split", ["topcow_ct_004"]) == {"complete": True}
     assert os.environ["nnUNet_results"] == str(tmp_path / "results")
     assert (predictions / "topcow_ct_004.nii.gz").read_bytes() == b"final mask"
+
+
+def test_tb56_prepare_and_pretrained_weights_flag(tmp_path, monkeypatch):
+    pytest.importorskip("topbrain25_eval.constants")
+    manifest = paired_manifest(tmp_path)
+    groups = resenc_m.fold_cases(manifest)
+    raw, pre = tmp_path / "raw", tmp_path / "pre"
+    raw.mkdir()
+    pre.mkdir()
+
+    monkeypatch.setattr(resenc_m, "DATASET", "Dataset056_TB56Fold0")
+    monkeypatch.setattr(resenc_m, "DATASET_ID", "56")
+    monkeypatch.setattr(resenc_m, "RUN", tmp_path)
+
+    def nn(command, *args):
+        assert args[1] == "56"
+        dataset = json.loads((raw / "dataset.json").read_text())
+        assert set(dataset["labels"].values()) == set(range(57))
+
+    monkeypatch.setattr(resenc_m, "nn", nn)
+    resenc_m.prepare(manifest, "hash56", groups, raw, pre)
+
+    ckpt = tmp_path / "uzh.pth"
+    ckpt.write_bytes(b"weights")
+    train_calls = []
+
+    def fake_train(trainer, *flags):
+        train_calls.append((trainer, flags))
+        fold = resenc_m.fold_directory(trainer)
+        (fold / "validation").mkdir(parents=True, exist_ok=True)
+        (fold / "validation" / "topcow_ct_004.nii.gz").write_bytes(b"pred")
+
+    monkeypatch.setattr(resenc_m, "train_fold", fake_train)
+    monkeypatch.setattr(
+        resenc_m,
+        "publish_evaluation",
+        lambda src, out, masks: {"pooled": {"metrics": {"dice": {"mean": 0.7}}}},
+    )
+    out = resenc_m.run_experiment("hash56", ["topcow_ct_004"], resenc_m.TRAINER, tmp_path / "out", pretrained_weights=ckpt)
+    assert out["pooled"]["metrics"]["dice"]["mean"] == 0.7
+    assert train_calls == [(resenc_m.TRAINER, ("-pretrained_weights", str(ckpt)))]
+
+
+def test_pretrained_weights_must_share_the_scan_orientation(tmp_path):
+    weights = tmp_path / "model/fold_4/checkpoint_final.pth"
+    weights.parent.mkdir(parents=True)
+    with pytest.raises(FileNotFoundError, match="plans.json"):
+        resenc_m.check_pretrained_reader(weights)
+    plans = tmp_path / "model/plans.json"
+    plans.write_text('{"image_reader_writer": "NibabelIOWithReorient"}')
+    with pytest.raises(ValueError, match="NibabelIOWithReorient"):
+        resenc_m.check_pretrained_reader(weights)
+    plans.write_text('{"image_reader_writer": "SimpleITKIO"}')
+    resenc_m.check_pretrained_reader(weights)
+
+
+@pytest.mark.parametrize("dataset_id, expected", [("56", [36, 0, 0, 49]), ("36", [36, 37, 48, 49])])
+def test_published_tb56_masks_drop_classes_the_modality_never_labels(
+    tmp_path, monkeypatch, dataset_id, expected,
+):
+    monkeypatch.setattr(resenc_m, "DATASET_ID", dataset_id)
+
+    def evaluate(cache, predictions, evaluation):
+        evaluation.mkdir()
+        (evaluation / "summary.json").write_text("{}")
+
+    monkeypatch.setattr(resenc_m, "evaluate_fold", evaluate)
+    name = "topcow_mr_004.nii.gz"
+    labels = np.array([36, 37, 48, 49], np.uint8).reshape(4, 1, 1)
+    affine = np.diag([-0.4, -0.4, 0.6, 1])
+    nib.save(nib.Nifti1Image(labels, affine), tmp_path / name)
+    resenc_m.publish_evaluation(tmp_path, tmp_path / "out", {name})
+    saved = nib.load(tmp_path / "out/predictions" / name)
+    assert np.asarray(saved.dataobj).ravel().tolist() == expected
+    assert np.allclose(saved.affine, affine)
+
+
+def test_prepare_refuses_reader_change_and_non_lps_scans(tmp_path, monkeypatch):
+    pytest.importorskip("topbrain25_eval.constants")
+    manifest = paired_manifest(tmp_path)
+    groups = resenc_m.fold_cases(manifest)
+    raw, pre = tmp_path / "raw", tmp_path / "pre"
+    raw.mkdir()
+    pre.mkdir()
+    monkeypatch.setattr(resenc_m, "nn", lambda *args: None)
+
+    def save_scan(affine):
+        nib.save(nib.Nifti1Image(np.zeros((2, 2, 2), np.int16), affine), tmp_path / "image.nii.gz")
+
+    save_scan(np.eye(4))
+    with pytest.raises(ValueError, match="LPS"):
+        resenc_m.prepare(manifest, "hash", groups, raw, pre)
+    save_scan(np.diag([-1, -1, 1, 1]))
+    resenc_m.prepare(manifest, "hash", groups, raw, pre)
+    assert json.loads((raw / "dataset.json").read_text())["overwrite_image_reader_writer"] == "SimpleITKIO"
+    monkeypatch.setattr(resenc_m, "READER", "NibabelIOWithReorient")
+    with pytest.raises(ValueError, match="--run-name"):
+        resenc_m.prepare(manifest, "hash", groups, raw, pre)
+
+
+def test_run_folder_refuses_a_different_experiment(tmp_path, monkeypatch):
+    monkeypatch.setattr(resenc_m, "RUN", tmp_path)
+    first, second = tmp_path / "a.pth", tmp_path / "b.pth"
+    output = tmp_path / "out"
+    resenc_m.check_experiment(output, resenc_m.TRAINER, first)
+    resenc_m.check_experiment(output, resenc_m.TRAINER, first)
+    for trainer, weights in [(resenc_m.TRAINER, second), (resenc_m.TRAINER, None),
+                             (resenc_m.CENTERLINE_TRAINER, first)]:
+        with pytest.raises(ValueError, match="--run-name"):
+            resenc_m.check_experiment(output, trainer, weights)
+
+    # Runs started before experiment.json existed can resume, but not take new weights.
+    fold = resenc_m.fold_directory(resenc_m.TRAINER)
+    fold.mkdir(parents=True)
+    (fold / "checkpoint_latest.pth").touch()
+    resenc_m.check_experiment(tmp_path, resenc_m.TRAINER, None)
+    with pytest.raises(ValueError, match="--run-name"):
+        resenc_m.check_experiment(tmp_path, resenc_m.TRAINER, first)
+
+
+@pytest.mark.parametrize("name", ["", ".", "..", "../x", "a/b", "C:\\x"])
+def test_run_name_must_be_a_plain_folder_name(name):
+    with pytest.raises(argparse.ArgumentTypeError):
+        resenc_m.run_name(name)

@@ -1,14 +1,16 @@
 import json
 import math
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .config import NUM_CLASSES
 from .data import load_manifest, write_json
 from .geometry import label_array, load_volume, require_same_grid
 
-EVALUATOR_REVISION = "7d02e250d22330d3a9fe2408b86f1a3a271d3217"
+EVALUATOR_REVISION = "4015ea5ec5103fc152f47fd29fd813d1fc0ea11e"
 SCORE_COLUMNS = {
     "dice": "Dice_ClsAvgDice",
     "cldice": "clDice_ClsAvgclDice",
@@ -22,6 +24,20 @@ SCORE_COLUMNS = {
     "background_contamination_voxels": "BGC_voxels",
     "background_contamination_sources": "BGC_sources",
 }
+
+
+def require_evaluator_revision(package: Path) -> None:
+    result = subprocess.run(
+        ["git", "-C", str(package.parent), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+    )
+    found = result.stdout.strip()
+    if result.returncode or found != EVALUATOR_REVISION:
+        raise RuntimeError(
+            f"Expected TopBrain_Eval_Metrics at {EVALUATOR_REVISION}, found "
+            f"{found or result.stderr.strip()}. Check out that revision as described in README.md"
+        )
 
 
 def evaluate_fold(cache: Path, predictions: Path, output: Path) -> None:
@@ -38,12 +54,18 @@ def evaluate_fold(cache: Path, predictions: Path, output: Path) -> None:
             "Install the pinned official evaluator from source as described in README.md"
         ) from error
 
-    neighbor_map = Path(cls_avg_invalid_neighbors.__file__).with_name(
-        "valid_neighbors_ta36.json"
+    require_evaluator_revision(Path(cls_avg_invalid_neighbors.__file__).resolve().parents[1])
+    manifest, manifest_hash = load_manifest(cache)
+    track = manifest.get("track", "ta36")
+    num_classes = manifest.get("num_classes", NUM_CLASSES)
+    neighbor_filename = (
+        "valid_neighbors_tb56.json" if track == "tb56" else "valid_neighbors_ta36.json"
     )
+    neighbor_map = Path(cls_avg_invalid_neighbors.__file__).with_name(neighbor_filename)
     if not neighbor_map.is_file():
         raise RuntimeError(
-            "The evaluator wheel omits the TA36 neighbor map. Install the pinned checkout in editable mode."
+            f"The evaluator omits {neighbor_filename} for track {track}. "
+            "Install the matching TopBrain_Eval_Metrics checkout in editable mode."
         )
 
     if is_docker():
@@ -54,7 +76,6 @@ def evaluate_fold(cache: Path, predictions: Path, output: Path) -> None:
         # Upstream prints a Unicode directory tree, also when stdout is redirected.
         sys.stdout.reconfigure(errors="backslashreplace")
 
-    manifest, manifest_hash = load_manifest(cache)
     validation = [case for case in manifest["cases"] if case["split"] == "validation"]
     by_name = {f"{case['id']}.nii.gz": case for case in validation}
     found = {path.name for path in predictions.iterdir()}
@@ -68,7 +89,7 @@ def evaluate_fold(cache: Path, predictions: Path, output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     root = Path(manifest["dataset_root"])
 
-    with TemporaryDirectory(prefix="ta36-eval-", dir=output) as temporary:
+    with TemporaryDirectory(prefix=f"{track}-eval-", dir=output) as temporary:
         staging = Path(temporary)
         ground_truth = staging / "ground-truth"
         ground_truth.mkdir()
@@ -76,7 +97,7 @@ def evaluate_fold(cache: Path, predictions: Path, output: Path) -> None:
             native = load_volume(root / case["label"])
             predicted = load_volume(predictions / name)
             require_same_grid(native, predicted, name)
-            label_array(predicted, name)
+            label_array(predicted, name, num_classes=num_classes)
             # The official evaluator pairs independently sorted paths.
             shutil.copyfile(root / case["label"], ground_truth / name)
 

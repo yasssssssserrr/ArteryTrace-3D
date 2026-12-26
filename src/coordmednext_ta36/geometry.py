@@ -6,6 +6,9 @@ from nibabel.processing import resample_from_to
 
 from .config import NUM_CLASSES
 
+# TB56 leaves veins unlabeled in MRA and external carotid vessels unlabeled in CTA.
+ABSENT_VESSELS = {"mr": (37, 48), "ct": (49, 56)}
+
 
 def load_volume(path: Path) -> nib.Nifti1Image:
     volume = nib.load(path)
@@ -28,13 +31,23 @@ def require_same_grid(
         raise ValueError(f"Native shape or affine mismatch for {context}")
 
 
-def label_array(volume: nib.Nifti1Image, context: str) -> np.ndarray:
+def label_array(
+    volume: nib.Nifti1Image, context: str, num_classes: int = NUM_CLASSES
+) -> np.ndarray:
     values = np.asanyarray(volume.dataobj)
-    if not np.isfinite(values).all() or values.min() < 0 or values.max() >= NUM_CLASSES:
-        raise ValueError(f"Expected label IDs 0–36 for {context}")
+    if not np.isfinite(values).all() or values.min() < 0 or values.max() >= num_classes:
+        raise ValueError(f"Expected label IDs 0–{num_classes - 1} for {context}")
     if values.dtype.kind not in "ui" and not np.equal(values, np.floor(values)).all():
         raise ValueError(f"Found fractional label IDs for {context}")
     return np.asarray(values, dtype=np.uint8)
+
+
+def mask_absent_vessels(labels: np.ndarray, modality: str) -> np.ndarray:
+    """Set TB56 classes that are never labeled in this modality to background."""
+    if modality not in ABSENT_VESSELS:
+        raise ValueError(f"Unknown angiography modality: {modality}")
+    first, last = ABSENT_VESSELS[modality]
+    return np.where((labels >= first) & (labels <= last), 0, labels).astype(labels.dtype)
 
 
 def target_grid(

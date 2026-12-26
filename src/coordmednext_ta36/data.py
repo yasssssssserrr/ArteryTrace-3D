@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +19,13 @@ from .geometry import (
 
 IMAGES_DIR = "imagesTr_topbrain"
 LABELS_DIR = "labelsTr_topbrain_v2_topaneu36class"
+TB56_LABELS_DIRS = (
+    "labelsTr_TB56",
+    "labelsTr_topbrain_v2",
+    "labelsTr_topbrain_v2_tb56",
+    "labelsTr_topbrain_56class",
+    "labelsTr_topbrain",
+)
 IMAGE_NAME = re.compile(
     r"(?P<case>topcow_(?P<modality>ct|mr)_(?P<patient>[0-9]+))_0000\.nii\.gz"
 )
@@ -32,11 +40,21 @@ class Case:
     label: Path
 
 
-def discover_cases(root: Path) -> list[Case]:
+def resolve_labels_dir(root: Path, track: str = "ta36") -> Path:
+    if track == "ta36":
+        return root / LABELS_DIR
+    for candidate in TB56_LABELS_DIRS:
+        path = root / candidate
+        if path.is_dir():
+            return path
+    return root / TB56_LABELS_DIRS[0]
+
+
+def discover_cases(root: Path, track: str = "ta36") -> list[Case]:
     images = root / IMAGES_DIR
-    labels = root / LABELS_DIR
+    labels = resolve_labels_dir(root, track)
     if not images.is_dir() or not labels.is_dir():
-        raise ValueError(f"Expected {IMAGES_DIR} and {LABELS_DIR} inside {root}")
+        raise ValueError(f"Expected {IMAGES_DIR} and {labels.name} inside {root}")
     cases = []
     for path in sorted(images.glob("*.nii.gz")):
         match = IMAGE_NAME.fullmatch(path.name)
@@ -44,14 +62,14 @@ def discover_cases(root: Path) -> list[Case]:
             raise ValueError(f"Unexpected TopBrain image filename: {path.name}")
         label = labels / f"{match['case']}.nii.gz"
         if not label.is_file():
-            raise ValueError(f"Missing TA36 label for {path.name}: {label}")
+            raise ValueError(f"Missing {track.upper()} label for {path.name}: {label}")
         cases.append(
             Case(match["case"], match["patient"], match["modality"], path, label)
         )
     extra_labels = set(labels.glob("*.nii.gz")) - {case.label for case in cases}
     if extra_labels:
         raise ValueError(
-            f"TA36 labels without matching images: {sorted(p.name for p in extra_labels)}"
+            f"{track.upper()} labels without matching images: {sorted(p.name for p in extra_labels)}"
         )
     return cases
 
@@ -80,12 +98,19 @@ def write_json(path: Path, payload: dict) -> None:
         json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
-    temporary.replace(path)
+    for attempt in range(5):
+        try:
+            temporary.replace(path)
+            return
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.05)
 
 
 def prepare(root: Path, cache: Path, config: Config) -> Path:
     root = root.resolve()
-    cases = discover_cases(root)
+    cases = discover_cases(root, track=config.track)
     folds = fold_assignment(cases, config.seed)
     cache.mkdir(parents=True, exist_ok=True)
     manifest_path = cache / "manifest.json"
@@ -99,7 +124,7 @@ def prepare(root: Path, cache: Path, config: Config) -> Path:
         image = load_volume(case.image)
         label = load_volume(case.label)
         require_same_grid(image, label, case.id)
-        native_mask = label_array(label, case.id)
+        native_mask = label_array(label, case.id, num_classes=config.num_classes)
         volume, grid = preprocess_image(image, case.modality, config.spacing_mm)
         working_mask = resample_labels(native_mask, label.affine, grid)
         case_cache = cache / case.id
@@ -116,7 +141,7 @@ def prepare(root: Path, cache: Path, config: Config) -> Path:
         classes = working_mask.flat[foreground]
         order = np.argsort(classes, kind="stable")
         np.save(case_cache / "foreground.npy", foreground[order], allow_pickle=False)
-        counts = np.bincount(classes, minlength=NUM_CLASSES)
+        counts = np.bincount(classes, minlength=config.num_classes)
         missing_labels = sorted(
             set(np.unique(native_mask)) - {0} - set(np.flatnonzero(counts))
         )
@@ -142,6 +167,8 @@ def prepare(root: Path, cache: Path, config: Config) -> Path:
         manifest_path,
         {
             "fold": FOLD,
+            "track": config.track,
+            "num_classes": config.num_classes,
             "patient_folds": folds,
             "cases": records,
             "dataset_root": str(root),

@@ -23,6 +23,8 @@ class Config:
     overlap: float
     amp: bool
     class_balanced_loss: bool = False
+    track: str = "ta36"
+    num_classes: int = NUM_CLASSES
 
     @classmethod
     def load(cls, path: Path) -> "Config":
@@ -30,6 +32,10 @@ class Config:
         values["spacing_mm"] = tuple(values["spacing_mm"])
         values["patch_size"] = tuple(values["patch_size"])
         config = cls(**values)
+        if config.track not in ("ta36", "tb56"):
+            raise ValueError("track must be 'ta36' or 'tb56'")
+        if config.num_classes < 2:
+            raise ValueError("num_classes must be at least 2")
         if not isinstance(config.class_balanced_loss, bool):
             raise TypeError("class_balanced_loss must be a boolean")
         if len(config.patch_size) != 3 or any(

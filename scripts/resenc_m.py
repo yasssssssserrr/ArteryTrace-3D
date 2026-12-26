@@ -11,16 +11,25 @@ import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import nibabel as nib
 from filelock import FileLock
 
 from coordmednext_ta36.data import load_manifest, write_json
 from coordmednext_ta36.evaluate import EVALUATOR_REVISION, evaluate_fold
+from coordmednext_ta36.geometry import load_volume, mask_absent_vessels
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "data/fold0"
 RUN = ROOT / "runs/resenc-m-fold0"
 DATASET = "Dataset036_TA36Fold0"
+DATASET_ID = "36"
+TRACK_SETTINGS = {
+    "ta36": (ROOT / "data/fold0", ROOT / "runs/resenc-m-fold0", "Dataset036_TA36Fold0", "36"),
+    "tb56": (ROOT / "data/fold0-tb56", ROOT / "runs/resenc-m-tb56-lps-fold0", "Dataset056_TB56Fold0", "56"),
+}
 PLANS = "nnUNetResEncUNetMPlans"
+# Keeps the native LPS voxel order that the UZH pretrained weights were trained on.
+READER = "SimpleITKIO"
 TRAINER = "nnUNetTrainerNoMirroring"
 CENTERLINE_TRAINER = "nnUNetTrainerTA36CenterlineRecall"
 BINARY_TRAINER = "nnUNetTrainerTA36BinaryVessels"
@@ -85,15 +94,53 @@ def nn(command, *args):
     subprocess.run([executable, *args], cwd=ROOT, check=True)
 
 
+def run_name(value):
+    if value in ("", ".", "..") or any(character in value for character in '/\\:'):
+        raise argparse.ArgumentTypeError("Use a plain folder name")
+    return value
+
+
+def check_pretrained_reader(weights):
+    plans = weights.resolve().parents[1] / "plans.json"
+    if not plans.is_file():
+        raise FileNotFoundError(f"Cannot verify the scan orientation of the weights without {plans}")
+    reader = json.loads(plans.read_bytes())["image_reader_writer"]
+    if reader != READER:
+        raise ValueError(f"{weights} was trained with {reader}, but this pipeline reads scans with {READER}")
+
+
+def check_experiment(output, trainer, pretrained_weights):
+    """Stop a run folder from silently resuming or reporting another experiment."""
+    requested = {
+        "trainer": trainer,
+        "pretrained_weights": str(pretrained_weights.resolve()) if pretrained_weights else None,
+    }
+    record = output / "experiment.json"
+    if record.is_file():
+        if json.loads(record.read_bytes()) != requested:
+            raise ValueError(f"{output} holds a different experiment. Choose a new --run-name.")
+        return
+    resumable = bool(checkpoint_flags(fold_directory(trainer)))
+    if resumable or (output / "evaluation/summary.json").is_file():
+        # Runs from before this record existed can only continue as they were.
+        if pretrained_weights or not resumable:
+            raise ValueError(f"{output} holds an unidentified experiment. Choose a new --run-name.")
+        return
+    output.mkdir(parents=True, exist_ok=True)
+    write_json(record, requested)
+
+
 def prepare(manifest, digest, groups, raw, pre):
     from topbrain25_eval.constants import MUL_CLASS_LABEL_MAP
 
+    max_label = 56 if DATASET_ID == "56" else 36
     descriptor = {
         "channel_names": {"0": "angiography"},
         "labels": {("background" if k == "0" else v): int(k)
-                   for k, v in MUL_CLASS_LABEL_MAP.items()},
+                   for k, v in MUL_CLASS_LABEL_MAP.items()
+                   if int(k) <= max_label},
         "file_ending": ".nii.gz",
-        "overwrite_image_reader_writer": "NibabelIOWithReorient",
+        "overwrite_image_reader_writer": READER,
     }
     data = Path(manifest["dataset_root"])
     cases = {c["id"]: {"images": [str(data / c["image"])], "label": str(data / c["label"])}
@@ -104,6 +151,14 @@ def prepare(manifest, digest, groups, raw, pre):
         raise ValueError("Manifest changed. Choose a new experiment directory.")
     if not stamp.exists() and (any(raw.iterdir()) or any(pre.iterdir())):
         raise ValueError("Refusing to reuse an unidentified nnU-Net dataset")
+    if (raw / "dataset.json").is_file():
+        cached = json.loads((raw / "dataset.json").read_bytes())["overwrite_image_reader_writer"]
+        if cached != READER:
+            raise ValueError(f"This folder was prepared with {cached}. Choose a new --run-name.")
+    for case in manifest["cases"]:
+        orientation = "".join(nib.aff2axcodes(load_volume(data / case["image"]).affine))
+        if orientation != "LPS":
+            raise ValueError(f"{case['id']} is {orientation}, but {READER} training expects LPS scans")
     stamp.write_text(digest)
     if (pre / "preprocessed.ok").exists():
         if json.loads((pre / "splits_final.json").read_bytes()) != split:
@@ -112,14 +167,14 @@ def prepare(manifest, digest, groups, raw, pre):
     if not (pre / f"{PLANS}.json").exists():
         train = {k: cases[k] for k in groups["train"]}
         write_json(raw / "dataset.json", dict(descriptor, dataset=train, numTraining=len(train)))
-        nn("plan_and_preprocess", "-d", "36", "-pl", "nnUNetPlannerResEncM",
+        nn("plan_and_preprocess", "-d", DATASET_ID, "-pl", "nnUNetPlannerResEncM",
            "-npfp", "1", "--no_pp")
     # nnU-Net's validator needs the held-out scans preprocessed with the frozen plan.
     full = dict(descriptor, dataset=cases, numTraining=len(cases))
     for folder in (raw, pre):
         write_json(folder / "dataset.json", full)
     write_json(pre / "splits_final.json", split)
-    nn("preprocess", "-d", "36", "-plans_name", PLANS, "-c", "3d_fullres", "-np", "1")
+    nn("preprocess", "-d", DATASET_ID, "-plans_name", PLANS, "-c", "3d_fullres", "-np", "1")
     (pre / "preprocessed.ok").touch()
 
 
@@ -140,8 +195,8 @@ def fold_directory(trainer):
 
 
 def train_fold(trainer, *flags):
-    arguments = ["36", "3d_fullres", "0", "-p", PLANS, "-tr", trainer, *flags]
-    if trainer == TRAINER:
+    arguments = [DATASET_ID, "3d_fullres", "0", "-p", PLANS, "-tr", trainer, *flags]
+    if trainer in (TRAINER, "nnUNetTrainer_250epochs_NoMirroring"):
         nn("train", *arguments)
     else:
         trainers = ROOT / "scripts" / "nnunet_trainers"
@@ -178,15 +233,21 @@ def publish_evaluation(source, output, expected_masks):
     predictions = output / "predictions"
     predictions.mkdir(parents=True, exist_ok=True)
     for filename in sorted(expected_masks):
-        shutil.copy2(source / filename, predictions)
+        if DATASET_ID == "56":
+            native = load_volume(source / filename)
+            labels = mask_absent_vessels(native.get_fdata().astype("uint8"), filename.split("_")[1])
+            nib.save(nib.Nifti1Image(labels, native.affine, native.header), predictions / filename)
+        else:
+            shutil.copy2(source / filename, predictions)
     evaluation = output / "evaluation"
     evaluate_fold(CACHE, predictions, evaluation)
     return json.loads((evaluation / "summary.json").read_bytes())
 
 
-def run_experiment(digest, validation, trainer, output):
+def run_experiment(digest, validation, trainer, output, pretrained_weights=None):
     expected_masks = {f"{case}.nii.gz" for case in validation}
     print(f"Checking {trainer} artifacts", flush=True)
+    check_experiment(output, trainer, pretrained_weights)
     finished = existing_evaluation(output, digest, expected_masks)
     if finished is not None:
         return finished
@@ -195,7 +256,9 @@ def run_experiment(digest, validation, trainer, output):
     val = fold / "validation"
     if not (val / "summary.json").is_file():
         flags = checkpoint_flags(fold)
-        if trainer == INITIALIZED_TRAINER and not flags:
+        if pretrained_weights is not None and not flags:
+            flags = ["-pretrained_weights", str(pretrained_weights)]
+        elif trainer == INITIALIZED_TRAINER and not flags:
             binary_fold = fold_directory(BINARY_TRAINER)
             pretrained = binary_fold / "checkpoint_final.pth"
             if not pretrained.is_file():
@@ -274,6 +337,14 @@ def compare_experiments(digest, validation, extend):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--track", choices=("ta36", "tb56"), default="ta36",
+                        help="TopBrain track to prepare/train (ta36=37 classes, tb56=57 classes)")
+    parser.add_argument("--pretrained-weights", type=Path, default=None,
+                        help="Optional nnU-Net checkpoint (.pth) to fine-tune from")
+    parser.add_argument("--trainer", default=TRAINER,
+                        help="nnU-Net trainer name (e.g. nnUNetTrainer_250epochs_NoMirroring)")
+    parser.add_argument("--run-name", type=run_name, default=None,
+                        help="Folder under runs/ for this experiment (default: the track's folder)")
     parser.add_argument("--after-balanced", action="store_true",
                         help="Archive the active balanced run before starting GPU training")
     experiments = parser.add_mutually_exclusive_group()
@@ -286,6 +357,16 @@ def main():
     experiments.add_argument("--campaign", action="store_true",
                              help="Compare both runs and add vessel initialization if below the reference")
     args = parser.parse_args()
+    if args.pretrained_weights is not None and not args.pretrained_weights.is_file():
+        raise FileNotFoundError(f"Pretrained weights not found: {args.pretrained_weights}")
+    if args.pretrained_weights is not None:
+        if args.compare or args.campaign or args.centerline_recall or args.vessel_initialization:
+            parser.error("--pretrained-weights applies only to a plain --trainer run")
+        check_pretrained_reader(args.pretrained_weights)
+    global CACHE, RUN, DATASET, DATASET_ID
+    CACHE, RUN, DATASET, DATASET_ID = TRACK_SETTINGS[args.track]
+    if args.run_name is not None:
+        RUN = ROOT / "runs" / args.run_name
     RUN.mkdir(parents=True, exist_ok=True)
     compare = args.compare or args.campaign
     if compare:
@@ -316,7 +397,7 @@ def main():
         elif args.vessel_initialization:
             run_experiment(digest, validation, INITIALIZED_TRAINER, RUN / "vessel-initialization")
         else:
-            run_experiment(digest, validation, TRAINER, RUN)
+            run_experiment(digest, validation, args.trainer, RUN, pretrained_weights=args.pretrained_weights)
 
 
 if __name__ == "__main__":

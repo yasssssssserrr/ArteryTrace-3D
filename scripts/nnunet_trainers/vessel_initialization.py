@@ -13,8 +13,8 @@ class nnUNetTrainerTA36BinaryVessels(nnUNetTrainerNoMirroring):
     ):
         # nnU-Net's region transform collapses labels after sampling, on the same scan cache.
         foreground = sorted(value for value in dataset_json["labels"].values() if value)
-        if foreground != list(range(1, 37)):
-            raise ValueError("Binary pretraining requires the full TA36 label map")
+        if foreground not in (list(range(1, 37)), list(range(1, 57))):
+            raise ValueError("Binary pretraining requires the full TA36 (1..36) or TB56 (1..56) label map")
         dataset_json = dict(
             dataset_json,
             labels={"background": 0, "vessels": foreground},

@@ -53,7 +53,7 @@ uv venv --python 3.10 .venv
 uv pip install --python .venv/Scripts/python.exe --index-url https://download.pytorch.org/whl/cu128 torch==2.8.0
 uv pip install --python .venv/Scripts/python.exe -e ".[test]"
 git clone https://github.com/CoWBenchmark/TopBrain_Eval_Metrics.git data/vendor/TopBrain_Eval_Metrics
-git -C data/vendor/TopBrain_Eval_Metrics checkout --detach 7d02e250d22330d3a9fe2408b86f1a3a271d3217
+git -C data/vendor/TopBrain_Eval_Metrics checkout --detach 4015ea5ec5103fc152f47fd29fd813d1fc0ea11e
 uv pip install --python .venv/Scripts/python.exe -e data/vendor/TopBrain_Eval_Metrics
 . .\.venv\Scripts\Activate.ps1
 ```
@@ -71,7 +71,7 @@ ta36 predict --cache data/fold0 --checkpoint runs/fold0/last.pt --output runs/fo
 ta36 evaluate --cache data/fold0 --predictions runs/fold0/predictions --output runs/fold0/evaluation
 ```
 
-Fold 0 uses 20 patients for training and five held-out patients for validation. The pinned [official evaluator](https://github.com/CoWBenchmark/TopBrain_Eval_Metrics/tree/7d02e250d22330d3a9fe2408b86f1a3a271d3217) scores restored native-grid predictions. `last.pt` contains training state and can resume with `--resume`; the Hugging Face inference checkpoint is a separate export and cannot resume training.
+Fold 0 uses 20 patients for training and five held-out patients for validation. The pinned [official evaluator](https://github.com/CoWBenchmark/TopBrain_Eval_Metrics/tree/4015ea5ec5103fc152f47fd29fd813d1fc0ea11e) scores restored native-grid predictions, and evaluation stops if a different revision is checked out. The published TA36 table used the earlier revision `7d02e25`. The current one adds TB56 and changes the small-vessel classes and neighbor map, so new scores are not directly comparable with that table. `last.pt` contains training state and can resume with `--resume`; the Hugging Face inference checkpoint is a separate export and cannot resume training.
 
 The ResEnc M launcher uses a separate environment so nnU-Net dependencies do not alter the evaluator environment. On Windows, create it and install the pinned packages with:
 
@@ -82,7 +82,28 @@ uv pip install --python .venv-nnunet/Scripts/python.exe nnunetv2==2.8.1 "torch==
 .venv/Scripts/python.exe -u scripts/resenc_m.py
 ```
 
-The launcher expects the prepared Fold 0 cache at `data/fold0` and uses `runs/resenc-m-fold0`. See [`scripts/resenc_m.py`](scripts/resenc_m.py) for controlled experiments and [TA36 results](docs/ta36-results.md) for measured outcomes.
+The launcher expects the prepared Fold 0 cache at `data/fold0` and uses `runs/resenc-m-fold0`. Pass `--run-name` to give each new experiment its own folder under `runs/`. The launcher refuses to mix experiments in one folder. See [`scripts/resenc_m.py`](scripts/resenc_m.py) for controlled experiments and [TA36 results](docs/ta36-results.md) for measured outcomes.
+
+### Train and run TB56
+
+TB56 extends TA36 with veins (labels 37–48, CTA only) and external carotid vessels (49–56, MRA only). Prepare the TB56 release, then fine-tune the UZH ResEnc M weights. Keep the `plans.json` that comes with the weights next to their `fold_4` folder:
+
+```powershell
+ta36 prepare --data <TB56 release folder> --cache data/fold0-tb56 --config configs/fold0-tb56.json
+.venv/Scripts/python.exe -u scripts/resenc_m.py --track tb56 --trainer nnUNetTrainer_250epochs_NoMirroring --pretrained-weights <UZH model folder>/fold_4/checkpoint_final.pth
+```
+
+The run is stored in `runs/resenc-m-tb56-lps-fold0`. Repeat the same command to resume it. Scans are read with `SimpleITKIO`, which keeps the native LPS orientation those weights were trained on. The launcher rejects pretrained weights that used a different reader.
+
+The UZH weights were trained on the TopAneu vessel labels, which probably include the Fold 0 validation patients. Do not report artery scores from this run as held-out results.
+
+Predict one scan with the trained model:
+
+```powershell
+.venv/Scripts/python.exe scripts/infer_scan.py scan.nii.gz --track tb56 --modality ct --model-dir runs/resenc-m-tb56-lps-fold0/results/Dataset056_TB56Fold0/nnUNetTrainer_250epochs_NoMirroring__nnUNetResEncUNetMPlans__3d_fullres
+```
+
+`--modality` (`ct` or `mr`) removes the classes that are never labeled in that scan type. The launcher applies the same rule before scoring. Without `--track tb56`, the script downloads and runs the released TA36 model.
 
 ## Repository map
 

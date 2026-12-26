@@ -3,7 +3,7 @@ from itertools import pairwise
 import torch
 from torch import nn
 
-from .config import NUM_CLASSES, Config
+from .config import Config
 
 
 class MedNeXtBlock(nn.Module):
@@ -54,7 +54,7 @@ class MedNeXtBlock(nn.Module):
 
 
 class CoordMedNeXt(nn.Module):
-    """Four-resolution 3D MedNeXt with one 37-logit output head."""
+    """Four-resolution 3D MedNeXt with configurable output classes."""
 
     def __init__(self, config: Config):
         super().__init__()
@@ -77,7 +77,7 @@ class CoordMedNeXt(nn.Module):
         self.decoders = nn.ModuleList(
             MedNeXtBlock(width, width, kernel) for width in reversed(widths[:-1])
         )
-        self.head = nn.Conv3d(widths[0], NUM_CLASSES, 1)
+        self.head = nn.Conv3d(widths[0], config.num_classes, 1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = self.stem(x)

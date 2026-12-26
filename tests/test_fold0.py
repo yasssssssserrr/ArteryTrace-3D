@@ -192,3 +192,39 @@ def test_official_evaluator_and_oblique_round_trip(dataset, config, tmp_path):
         assert len(summary[group]["metrics"]) == 12
         assert summary[group]["metrics"]["dice"]["mean"] == pytest.approx(1.0)
         assert summary[group]["metrics"]["hd95_mm"]["mean"] == pytest.approx(0.0)
+
+
+def test_tb56_config_model_and_label_range(tmp_path):
+    from coordmednext_ta36.data import resolve_labels_dir
+    from coordmednext_ta36.model import CoordMedNeXt
+
+    tb56_cfg = Config.load(Path(__file__).resolve().parents[1] / "configs" / "fold0-tb56.json")
+    assert tb56_cfg.track == "tb56"
+    assert tb56_cfg.num_classes == 57
+
+    small_cfg = replace(tb56_cfg, base_channels=2, patch_size=(16, 16, 16))
+    model = CoordMedNeXt(small_cfg)
+    out = model(torch.zeros((1, 4, 16, 16, 16)))
+    assert out.shape == (1, 57, 16, 16, 16)
+
+    arr = np.zeros((4, 4, 4), dtype=np.uint8)
+    arr[0, 0, 0] = 56
+    nii = nib.Nifti1Image(arr, np.eye(4))
+    assert label_array(nii, "tb56-ok", num_classes=57).max() == 56
+
+    bad = np.full((4, 4, 4), 57, dtype=np.uint8)
+    with pytest.raises(ValueError, match="0–56"):
+        label_array(nib.Nifti1Image(bad, np.eye(4)), "tb56-bad", num_classes=57)
+
+    (tmp_path / "labelsTr_topbrain_v2").mkdir()
+    assert resolve_labels_dir(tmp_path, "tb56") == tmp_path / "labelsTr_topbrain_v2"
+
+
+def test_evaluator_checkout_must_match_recorded_revision(monkeypatch):
+    from coordmednext_ta36 import evaluate
+
+    package = Path(pytest.importorskip("topbrain25_eval").__file__).resolve().parent
+    evaluate.require_evaluator_revision(package)
+    monkeypatch.setattr(evaluate, "EVALUATOR_REVISION", "0" * 40)
+    with pytest.raises(RuntimeError, match="README"):
+        evaluate.require_evaluator_revision(package)
