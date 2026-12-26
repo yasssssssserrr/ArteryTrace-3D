@@ -81,7 +81,7 @@ def interf_ct_handler():
 
     output_seg_sitkimg = infer_ct(input_head_ct_angiography)
 
-    check_image_mask_geometry(input_head_ct_angiography, output_seg_sitkimg)
+    assert check_image_mask_geometry(input_head_ct_angiography, output_seg_sitkimg)
 
     # Save your output
 
@@ -102,7 +102,7 @@ def interf_mr_handler():
 
     output_seg_sitkimg = infer_mr(input_head_mr_angiography)
 
-    check_image_mask_geometry(input_head_mr_angiography, output_seg_sitkimg)
+    assert check_image_mask_geometry(input_head_mr_angiography, output_seg_sitkimg)
 
     # Save your output
 

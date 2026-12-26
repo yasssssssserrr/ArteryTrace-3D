@@ -1,6 +1,7 @@
 """Check a TopBrain output mask against its local test input."""
 
 import argparse
+import os
 from pathlib import Path
 
 import numpy as np
