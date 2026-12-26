@@ -8,6 +8,7 @@ import torch
 
 from scripts import resenc_m
 from scripts.nnunet_trainers.output_transfer import transfer_output_layers
+from scripts.nnunet_trainers.side_swap import SwapSides
 
 
 def paired_manifest(tmp_path):
@@ -292,3 +293,26 @@ def test_warm_start_runs_through_the_transfer_entry(monkeypatch, flags, uses_pro
     resenc_m.train_fold("nnUNetTrainer_250epochs_NoMirroring", *flags)
     assert any("train_ta36.py" in str(part) for part in commands[0]) == uses_project_entry
     assert commands[0][-len(flags):] == list(flags)
+
+
+def test_side_swap_mirrors_the_scan_and_exchanges_paired_labels():
+    labels = {"background": 0, "BA": 1, "R-M1": 2, "L-M1": 3}
+    image = torch.arange(5.).view(1, 1, 1, 5)
+    segmentation = torch.tensor([-1, 0, 1, 2, 3], dtype=torch.int16).view(1, 1, 1, 5)
+    swap = SwapSides(labels, probability=1)
+    once = swap(image=image, segmentation=segmentation)
+    assert once["image"].flatten().tolist() == [4, 3, 2, 1, 0]
+    assert once["segmentation"].flatten().tolist() == [2, 3, 1, 0, -1]
+    assert once["segmentation"].dtype == torch.int16
+    twice = swap(**once)
+    assert torch.equal(twice["image"], image) and torch.equal(twice["segmentation"], segmentation)
+    unchanged = SwapSides(labels, probability=0)(image=image, segmentation=segmentation)
+    assert torch.equal(unchanged["segmentation"], segmentation)
+
+
+def test_resuming_a_side_swap_run_keeps_the_project_trainer(monkeypatch):
+    commands = []
+    monkeypatch.setenv("nnUNet_extTrainer", "")
+    monkeypatch.setattr(resenc_m.subprocess, "run", lambda command, **kwargs: commands.append(command))
+    resenc_m.train_fold("nnUNetTrainer_250epochs_SideSwap", "--c")
+    assert "train_ta36.py" in str(commands[0][1]) and commands[0][-1] == "--c"

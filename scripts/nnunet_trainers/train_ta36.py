@@ -1,7 +1,8 @@
 """Run nnU-Net training with the project's trainers and pretrained output layer transfer."""
 
-# Keep the custom transform importable in spawned augmentation workers.
+# Keep the custom transforms importable in spawned augmentation workers.
 import centerline_recall  # noqa: F401
+import side_swap  # noqa: F401
 import vessel_initialization  # noqa: F401
 from nnunetv2.run import run_training
 from output_transfer import transfer_output_layers

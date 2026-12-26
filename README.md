@@ -90,17 +90,17 @@ TB56 extends TA36 with veins (labels 37–48, CTA only) and external carotid ves
 
 ```powershell
 ta36 prepare --data <TB56 release folder> --cache data/fold0-tb56 --config configs/fold0-tb56.json
-.venv/Scripts/python.exe -u scripts/resenc_m.py --track tb56 --trainer nnUNetTrainer_250epochs_NoMirroring --pretrained-weights <UZH model folder>/fold_4/checkpoint_final.pth
+.venv/Scripts/python.exe -u scripts/resenc_m.py --track tb56 --trainer nnUNetTrainer_250epochs_SideSwap --pretrained-weights <UZH model folder>/fold_4/checkpoint_final.pth
 ```
 
-The run is stored in `runs/resenc-m-tb56-lps-fold0`. Repeat the same command to resume it. Scans are read with `SimpleITKIO`, which keeps the native LPS orientation those weights were trained on. The launcher rejects pretrained weights that used a different reader. It keeps their output layers for classes with the same name (background and the 36 arteries), so only the 20 new classes start untrained.
+The run is stored in `runs/resenc-m-tb56-lps-fold0`. Repeat the same command to resume it. Scans are read with `SimpleITKIO`, which keeps the native LPS orientation those weights were trained on. The launcher rejects pretrained weights that used a different reader. It keeps their output layers for classes with the same name (background and the 36 arteries), so only the 20 new classes start untrained. The `SideSwap` trainer mirrors half of the training patches left to right and swaps their `R-` and `L-` labels.
 
 The UZH weights were trained on the TopAneu vessel labels, which probably include the Fold 0 validation patients. Do not report artery scores from this run as held-out results.
 
 Predict one scan with the trained model:
 
 ```powershell
-.venv/Scripts/python.exe scripts/infer_scan.py scan.nii.gz --track tb56 --modality ct --model-dir runs/resenc-m-tb56-lps-fold0/results/Dataset056_TB56Fold0/nnUNetTrainer_250epochs_NoMirroring__nnUNetResEncUNetMPlans__3d_fullres
+.venv/Scripts/python.exe scripts/infer_scan.py scan.nii.gz --track tb56 --modality ct --model-dir runs/resenc-m-tb56-lps-fold0/results/Dataset056_TB56Fold0/nnUNetTrainer_250epochs_SideSwap__nnUNetResEncUNetMPlans__3d_fullres
 ```
 
 `--modality` (`ct` or `mr`) removes the classes that are never labeled in that scan type. The launcher applies the same rule before scoring. Without `--track tb56`, the script downloads and runs the released TA36 model.

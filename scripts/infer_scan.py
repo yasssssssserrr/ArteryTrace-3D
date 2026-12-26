@@ -164,6 +164,8 @@ def infer_scan(
             "-nps", "1",
             "-device", resolved_device,
         ]
+        # Checkpoints from the project's own trainers name a class that nnU-Net has to find.
+        os.environ.setdefault("nnUNet_extTrainer", str(Path(__file__).parent / "nnunet_trainers"))
         subprocess.run(command, check=True)
 
         pred_path = out_dir / "case.nii.gz"
