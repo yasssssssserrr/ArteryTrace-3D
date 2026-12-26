@@ -115,6 +115,7 @@ Predict one scan with the trained model:
 | `docs/` | Results, experiment notes, and model release instructions |
 | `viewer/` | Local browser-based scan and label viewer |
 | `submission/topbrain-ta36/` | Grand Challenge adapter, smoke tests, and packaging scripts |
+| `submission/topbrain-tb56/` | TB56 container: UZH artery ensemble plus our model for veins and external carotid vessels ([guide](submission/topbrain-tb56/README.md)) |
 | `tests/` | Small tests for splitting, coordinates, inference geometry, and metrics |
 
 Prepared data, run outputs, checkpoints, model packages, and container archives are excluded from Git. Follow the [submission guide](submission/topbrain-ta36/README.md) to rebuild the local package. Use the local viewer with Node.js via `cd viewer`, `npm.cmd install`, and `npm.cmd run dev` on Windows.
