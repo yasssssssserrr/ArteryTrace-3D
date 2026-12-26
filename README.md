@@ -93,7 +93,7 @@ ta36 prepare --data <TB56 release folder> --cache data/fold0-tb56 --config confi
 .venv/Scripts/python.exe -u scripts/resenc_m.py --track tb56 --trainer nnUNetTrainer_250epochs_NoMirroring --pretrained-weights <UZH model folder>/fold_4/checkpoint_final.pth
 ```
 
-The run is stored in `runs/resenc-m-tb56-lps-fold0`. Repeat the same command to resume it. Scans are read with `SimpleITKIO`, which keeps the native LPS orientation those weights were trained on. The launcher rejects pretrained weights that used a different reader.
+The run is stored in `runs/resenc-m-tb56-lps-fold0`. Repeat the same command to resume it. Scans are read with `SimpleITKIO`, which keeps the native LPS orientation those weights were trained on. The launcher rejects pretrained weights that used a different reader. It keeps their output layers for classes with the same name (background and the 36 arteries), so only the 20 new classes start untrained.
 
 The UZH weights were trained on the TopAneu vessel labels, which probably include the Fold 0 validation patients. Do not report artery scores from this run as held-out results.
 

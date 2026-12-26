@@ -196,7 +196,8 @@ def fold_directory(trainer):
 
 def train_fold(trainer, *flags):
     arguments = [DATASET_ID, "3d_fullres", "0", "-p", PLANS, "-tr", trainer, *flags]
-    if trainer in (TRAINER, "nnUNetTrainer_250epochs_NoMirroring"):
+    stock_trainer = trainer in (TRAINER, "nnUNetTrainer_250epochs_NoMirroring")
+    if stock_trainer and "-pretrained_weights" not in flags:
         nn("train", *arguments)
     else:
         trainers = ROOT / "scripts" / "nnunet_trainers"

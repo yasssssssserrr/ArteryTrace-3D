@@ -4,8 +4,10 @@ import json
 import nibabel as nib
 import numpy as np
 import pytest
+import torch
 
 from scripts import resenc_m
+from scripts.nnunet_trainers.output_transfer import transfer_output_layers
 
 
 def paired_manifest(tmp_path):
@@ -253,3 +255,40 @@ def test_run_folder_refuses_a_different_experiment(tmp_path, monkeypatch):
 def test_run_name_must_be_a_plain_folder_name(name):
     with pytest.raises(argparse.ArgumentTypeError):
         resenc_m.run_name(name)
+
+
+class TinyNetwork(torch.nn.Module):
+    def __init__(self, classes):
+        super().__init__()
+        self.decoder = torch.nn.Module()
+        self.decoder.seg_layers = torch.nn.ModuleList(torch.nn.Conv3d(4, classes, 1) for _ in range(2))
+
+
+def test_output_transfer_matches_classes_by_name(tmp_path):
+    weights = tmp_path / "model/fold_4/checkpoint_final.pth"
+    weights.parent.mkdir(parents=True)
+    pretrained, network = TinyNetwork(3), TinyNetwork(4)
+    torch.save({"network_weights": pretrained.state_dict()}, weights)
+    source_labels = {"background": 0, "BA": 1, "Acom": 2}
+    (tmp_path / "model/dataset.json").write_text(json.dumps({"labels": source_labels}))
+    before = {key: value.clone() for key, value in network.state_dict().items()}
+
+    labels = {"background": 0, "VoG": 1, "Acom": 2, "BA": 3}
+    assert transfer_output_layers(network, labels, weights) == ["background", "Acom", "BA"]
+    for key, value in network.state_dict().items():
+        source = pretrained.state_dict()[key]
+        assert torch.equal(value[[0, 2, 3]], source[[0, 2, 1]])
+        assert torch.equal(value[1], before[key][1])
+    assert transfer_output_layers(network, {"background": 0, "vessels": [1, 2]}, weights) == []
+    with pytest.raises(ValueError, match="one row per class"):
+        transfer_output_layers(network, {"background": 0, "BA": 1}, weights)
+
+
+@pytest.mark.parametrize("flags, uses_project_entry", [(("-pretrained_weights", "x.pth"), True), (("--c",), False)])
+def test_warm_start_runs_through_the_transfer_entry(monkeypatch, flags, uses_project_entry):
+    commands = []
+    monkeypatch.setenv("nnUNet_extTrainer", "")
+    monkeypatch.setattr(resenc_m.subprocess, "run", lambda command, **kwargs: commands.append(command))
+    resenc_m.train_fold("nnUNetTrainer_250epochs_NoMirroring", *flags)
+    assert any("train_ta36.py" in str(part) for part in commands[0]) == uses_project_entry
+    assert commands[0][-len(flags):] == list(flags)
