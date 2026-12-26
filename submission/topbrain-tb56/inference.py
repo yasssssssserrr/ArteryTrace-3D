@@ -17,7 +17,7 @@ from nnunetv2.utilities.plans_handling.plans_handler import PlansManager
 from scipy.ndimage import find_objects
 
 from coordmednext_ta36.geometry import ABSENT_VESSELS
-from fusion import fuse, merge
+from fusion import fuse, merge, most_likely
 from uzh_primus import build_primus
 
 do_you_use_pytorch_cuda = True
@@ -109,8 +109,8 @@ def segment(scan, modality):
     with torch.inference_mode():
         arteries = fuse((predict_logits(name, data, device) for name in ARTERY_MODELS), shape, device=device)
         first, last = ABSENT_VESSELS[modality]
-        extended = fuse([predict_logits(EXTENDED_MODEL, data, device)], shape,
-                        absent=range(first, last + 1), device=device)
+        extended = most_likely(predict_logits(EXTENDED_MODEL, data, device), shape,
+                               absent=range(first, last + 1), device=device)
     labels = np.zeros(properties["shape_before_cropping"], dtype=np.uint8)
     box = tuple(slice(start, stop) for start, stop in properties["bbox_used_for_cropping"])
     labels[box] = merge(arteries, extended)

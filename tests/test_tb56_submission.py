@@ -19,11 +19,11 @@ def test_fuse_matches_full_size_softmax_average(monkeypatch):
     assert (labels == full.argmax(0).numpy()).mean() > 0.99
 
 
-def test_fuse_never_returns_absent_classes():
+def test_most_likely_never_returns_absent_classes():
     logits = torch.zeros(4, 2, 2, 2)
     logits[3], logits[1] = 9, 5
-    assert (fusion.fuse([logits], (2, 2, 2)) == 3).all()
-    assert (fusion.fuse([logits], (2, 2, 2), absent=[3]) == 1).all()
+    assert (fusion.most_likely(logits, (2, 2, 2)) == 3).all()
+    assert (fusion.most_likely(logits, (2, 2, 2), absent=[3]) == 1).all()
 
 
 def test_merge_keeps_arteries_and_adds_only_new_vessels():

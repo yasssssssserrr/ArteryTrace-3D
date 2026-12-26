@@ -24,23 +24,37 @@ def resample_slab(logits, start, stop, shape):
     return resized.reshape(classes, stop - start, *shape[1:])
 
 
-def fuse(sources, shape, absent=(), device="cpu"):
+def resampled_slabs(logits, shape, absent, device):
+    step = max(1, SLAB_BYTES // (4 * len(logits) * shape[1] * shape[2]))
+    for start in range(0, shape[0], step):
+        stop = min(start + step, shape[0])
+        slab = resample_slab(logits, start, stop, shape).to(device)
+        slab[list(absent)] = -torch.inf
+        yield start, stop, slab
+
+
+def fuse(sources, shape, device="cpu"):
     """Average the softmax of every source at `shape` and return the most likely label."""
     shape = tuple(int(size) for size in shape)
     total = None
     for logits in sources:
-        step = max(1, SLAB_BYTES // (4 * len(logits) * shape[1] * shape[2]))
         if total is None:
             total = torch.zeros((len(logits), *shape), dtype=torch.float16)
-        for start in range(0, shape[0], step):
-            stop = min(start + step, shape[0])
-            slab = resample_slab(logits, start, stop, shape).to(device)
-            slab[list(absent)] = -torch.inf
+        for start, stop, slab in resampled_slabs(logits, shape, (), device):
             total[:, start:stop] += slab.softmax(0).to("cpu", total.dtype)
         del logits
     labels = np.empty(shape, dtype=np.uint8)
     for start in range(shape[0]):
         labels[start] = total[:, start].float().argmax(0).numpy()
+    return labels
+
+
+def most_likely(logits, shape, absent=(), device="cpu"):
+    """Label one model's logits at `shape`, without storing full-size probabilities."""
+    shape = tuple(int(size) for size in shape)
+    labels = np.empty(shape, dtype=np.uint8)
+    for start, stop, slab in resampled_slabs(logits, shape, absent, device):
+        labels[start:stop] = slab.argmax(0).cpu().numpy()
     return labels
 
 
