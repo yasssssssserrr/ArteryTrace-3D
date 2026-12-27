@@ -43,13 +43,15 @@ foreach ($Case in @(@('interf0', 'head-mr-angio'), @('interf1', 'head-ct-angio')
 if ($Save) {
     $Dist = New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'dist')
     $Tar = Join-Path $Dist "$Tag.tar"
-    Invoke-Docker save --output $Tar $Tag
+    # Without :latest, docker save packs every tag of this image.
+    Invoke-Docker save --output $Tar "${Tag}:latest"
     $Source = [IO.File]::OpenRead($Tar)
     $Target = [IO.File]::Create("$Tar.gz")
     $Gzip = New-Object IO.Compression.GZipStream($Target, [IO.Compression.CompressionLevel]::Optimal)
     try { $Source.CopyTo($Gzip) } finally { $Gzip.Dispose(); $Target.Dispose(); $Source.Dispose() }
     Remove-Item $Tar
-    & tar.exe -czf (Join-Path $Dist "$Tag-model.tar.gz") -C $Model 'arterytrace-tb56'
+    # Git's tar can shadow the Windows one and cannot open C: paths.
+    & "$env:SystemRoot\System32\tar.exe" -czf (Join-Path $Dist "$Tag-model.tar.gz") -C $Model 'arterytrace-tb56'
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the model archive.' }
     Get-ChildItem $Dist | Select-Object Name, Length
 }
