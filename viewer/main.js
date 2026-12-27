@@ -29,14 +29,24 @@ const sliceTypes = {
 };
 const labelSources = {
   reference: 'Reference annotation',
+  container: 'Submitted container',
   prediction: 'CoordMedNeXt baseline',
   balanced: 'CoordMedNeXt class balanced',
   resenc: 'nnU-Net ResEnc M',
 };
 const modalities = { ct: 'CTA', mr: 'MRA' };
+const tracks = {
+  ta36: { name: 'TopBrain TA36', labels: 36, intro: 'Explore 36 artery labels on CTA and MRA scans.' },
+  tb56: {
+    name: 'TopBrain TB56',
+    labels: 56,
+    intro: 'Explore 36 artery labels on CTA and MRA scans, plus veins on CTA and external carotids on MRA.',
+  },
+};
 const splits = { validation: 'Validation', train: 'Training' };
 
 let cases = [];
+let track = tracks.ta36;
 let view = 'render';
 let loading = false;
 let ready = false;
@@ -81,7 +91,7 @@ function setViewControls() {
   render.setAttribute('aria-pressed', String(is3D));
   slices.setAttribute('aria-pressed', String(!is3D));
   byId('slice-controls').hidden = is3D;
-  byId('view-title').textContent = is3D ? '3D artery map' : 'Scan and artery labels';
+  byId('view-title').textContent = is3D ? '3D vessel map' : 'Scan and vessel labels';
   byId('view-hint').textContent = is3D
     ? 'Drag to rotate. Scroll to zoom.'
     : 'Click to move the crosshair. Scroll to browse slices.';
@@ -115,7 +125,7 @@ async function load() {
     url: `/api/${source.value}/${entry.id}.nii.gz`,
     colormap: 'random',
     cal_min: 0,
-    cal_max: 36,
+    cal_max: track.labels,
     opacity: is3D ? 1 : Number(opacity.value) / 100,
   };
   const volumes = is3D ? [labels] : [
@@ -182,8 +192,12 @@ reset.addEventListener('click', () => {
 try {
   await nv.attachTo('gl');
   const response = await fetch('/api/cases', { cache: 'no-store' });
-  if (!response.ok) throw new Error('Could not read the Fold 0 manifest.');
-  cases = await response.json();
+  if (!response.ok) throw new Error('Could not read the Fold 0 manifest. Run ta36 prepare first.');
+  const dataset = await response.json();
+  cases = dataset.cases;
+  track = tracks[dataset.track];
+  byId('track-name').textContent = track.name;
+  byId('track-intro').textContent = track.intro;
   if (!cases.length) throw new Error('The Fold 0 manifest contains no scans.');
   selectScans();
   await load();

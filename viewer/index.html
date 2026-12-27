@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ArteryTrace | TA36 Scan Viewer</title>
+  <title>ArteryTrace | Scan Viewer</title>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/main.js"></script>
 </head>
@@ -15,15 +15,15 @@
         <circle cx="9" cy="9" r="2" fill="currentColor"/><circle cx="23" cy="9" r="2" fill="currentColor"/><circle cx="16" cy="25" r="2" fill="currentColor"/>
       </svg>
       <span>ArteryTrace</span>
-      <span class="brand-divider">TopBrain TA36</span>
+      <span id="track-name" class="brand-divider">TopBrain</span>
     </div>
     <div class="local"><span aria-hidden="true"></span> Local dataset</div>
   </header>
 
   <main>
     <div class="page-heading">
-      <h1>Cerebral artery viewer</h1>
-      <p>Explore 36 artery labels on CTA and MRA scans.</p>
+      <h1>Cerebral vessel viewer</h1>
+      <p id="track-intro">Explore vessel labels on CTA and MRA scans.</p>
     </div>
 
     <div class="workspace">
@@ -47,7 +47,7 @@
             <select id="case" disabled><option>Loading scans…</option></select>
           </div>
           <div class="field">
-            <label for="source">Artery labels</label>
+            <label for="source">Vessel labels</label>
             <select id="source" disabled><option value="reference">Reference annotation</option></select>
             <p id="source-note" class="muted"></p>
           </div>
@@ -76,19 +76,19 @@
       <section class="panel viewer" aria-labelledby="view-title">
         <div class="viewer-toolbar">
           <div class="viewer-heading">
-            <h2 id="view-title">3D artery map</h2>
+            <h2 id="view-title">3D vessel map</h2>
             <p id="case-meta" class="muted">Waiting for scan</p>
           </div>
           <div class="viewer-actions">
             <div class="view-switch" role="group" aria-label="View mode">
-              <button id="render" type="button" aria-pressed="true" disabled>3D arteries</button>
+              <button id="render" type="button" aria-pressed="true" disabled>3D vessels</button>
               <button id="slices" type="button" aria-pressed="false" disabled>Scan slices</button>
             </div>
             <button id="reset" type="button" disabled>Reset view</button>
           </div>
         </div>
         <div id="viewport" class="viewport" aria-busy="true">
-          <canvas id="gl" aria-label="Interactive scan and artery visualization" aria-describedby="view-hint"></canvas>
+          <canvas id="gl" aria-label="Interactive scan and vessel visualization" aria-describedby="view-hint"></canvas>
           <div id="viewport-message" class="viewport-message" role="status">Preparing viewer…</div>
         </div>
         <div class="viewer-footer">
@@ -97,7 +97,7 @@
         </div>
       </section>
     </div>
-    <footer class="page-footer">Research visualization. Colors distinguish artery labels.</footer>
+    <footer class="page-footer">Research visualization. Colors distinguish vessel labels.</footer>
   </main>
 </body>
 </html>
