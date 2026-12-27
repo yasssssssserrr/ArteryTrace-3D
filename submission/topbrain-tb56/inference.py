@@ -27,6 +27,8 @@ ARTERY_MODELS = ("uzh-resencm", "uzh-plainconv", "uzh-primus")
 EXTENDED_MODEL = "tb56"
 # UZH removes components up to this many voxels from its own predictions.
 SMALL_COMPONENT = 10
+# Veins and external carotids also lose pieces under this share of their largest piece.
+FIRST_NEW_LABEL, SMALL_SHARE = 37, 0.1
 
 
 def select_device():
@@ -95,8 +97,10 @@ def remove_small_components(labels):
         if box is None:
             continue
         mask = labels[box] == label
+        share = SMALL_SHARE if label >= FIRST_NEW_LABEL else 0
         keep = generic_filter_components(
-            mask, lambda ids, sizes: [i for i, size in zip(ids, sizes) if size > SMALL_COMPONENT])
+            mask, lambda ids, sizes: [i for i, size in zip(ids, sizes)
+                                      if size > SMALL_COMPONENT and size >= share * max(sizes)])
         cleaned[box][mask & ~keep] = 0
     return cleaned
 

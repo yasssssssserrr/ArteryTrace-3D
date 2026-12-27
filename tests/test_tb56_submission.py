@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 import torch
 import torch.nn.functional as F
 
@@ -30,3 +31,16 @@ def test_merge_keeps_arteries_and_adds_only_new_vessels():
     arteries = np.array([0, 0, 5, 5, 0], np.uint8)
     extended = np.array([0, 40, 40, 7, 7], np.uint8)
     assert fusion.merge(arteries, extended).tolist() == [0, 40, 5, 5, 0]
+
+
+def test_cleanup_drops_pieces_small_for_their_vessel_only_in_new_classes():
+    pytest.importorskip("nnunetv2")
+    import inference
+
+    labels = np.zeros((30, 30, 30), np.uint8)
+    for label, y in ((36, 2), (37, 20)):
+        labels[2:8, y:y + 6, 2:8] = label  # 216 voxels
+        labels[12:15, y:y + 5, 2] = label  # 15 voxels, under a tenth
+        labels[20:22, y:y + 5, 2] = label  # 10 voxels
+    cleaned = inference.remove_small_components(labels)
+    assert (cleaned == 36).sum() == 231 and (cleaned == 37).sum() == 216

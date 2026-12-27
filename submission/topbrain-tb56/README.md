@@ -7,7 +7,7 @@ One Grand Challenge container that labels 56 vessels in a CTA or MRA scan:
 
 Any description of a submission has to disclose that the artery labels are the organizers' published models.
 
-Scans are predicted in LPS and returned in their original orientation. Components of up to 10 voxels are removed, as in the UZH container.
+Scans are predicted in LPS and returned in their original orientation. Components of up to 10 voxels are removed, as in the UZH container. Veins and external carotids also lose pieces smaller than a tenth of their largest piece, which scored better than the 10-voxel rule alone on the five validation patients.
 
 ## Prepare, test and export
 
