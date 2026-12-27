@@ -1,6 +1,8 @@
 # Builds the container and runs both interfaces under Grand Challenge's limits. -Save also writes the upload archives.
 param(
     [string]$InputRoot = (Join-Path $PSScriptRoot '..\topbrain-ta36\test\input'),
+    # The CUDA 12.6 image supports the challenge's T4 but no RTX 50 card. Use cpu on such a machine.
+    [ValidateSet('cuda', 'cpu')][string]$Device = 'cuda',
     [switch]$Save
 )
 
@@ -27,7 +29,7 @@ foreach ($Case in @(@('interf0', 'head-mr-angio'), @('interf1', 'head-ct-angio')
     New-Item -ItemType Directory -Force $OutputPath | Out-Null
     $Mask = Join-Path $OutputPath 'images\extended-head-angio-segmentation\output.mha'
     if (Test-Path $Mask) { Remove-Item $Mask }
-    Invoke-Docker run --rm --platform=linux/amd64 --network=none --memory=31g --shm-size=8g --gpus=all `
+    Invoke-Docker run --rm --platform=linux/amd64 --network=none --memory=31g --shm-size=8g --gpus=all --env TB56_DEVICE=$Device `
         --mount "type=bind,source=$InputPath,target=/input,readonly" `
         --mount "type=bind,source=$OutputPath,target=/output" `
         --mount "type=bind,source=$Model,target=/opt/ml/model,readonly" $Tag
