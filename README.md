@@ -27,7 +27,11 @@ The strongest local Fold 0 result is from **nnU-Net v2.8.1 ResEnc M**. It was tr
 
 These are local validation results, not hidden-test or leaderboard results. See [all Fold 0 metrics and challenge comparisons](docs/ta36-results.md) for per-modality scores, other experiments, and the reported challenge entries.
 
-The evaluated checkpoint is published on [Hugging Face](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-ta36). The repository includes a Grand Challenge Docker inference adapter and packaging scripts, kept for local container inference and reproducibility; **TopBrain 2026 closed before a submission was made.** See the [container guide](submission/topbrain-ta36/README.md).
+The evaluated TA36 checkpoint is published on [Hugging Face](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-ta36). The repository includes a Grand Challenge Docker inference adapter and packaging scripts, kept for local container inference and reproducibility; **the TA36 track closed before a submission was made.** See the [container guide](submission/topbrain-ta36/README.md).
+
+### TB56: veins and external carotids
+
+The newer TB56 track has 56 vessel classes. Our [TB56 container](submission/topbrain-tb56/README.md) combines the organizers' published UZH models for the 36 arteries with our own fine-tuned model for the veins and external carotids. It passed Grand Challenge's validation phase on 27 December 2026: all six scans ran within the time limit, with a mean Dice of 0.911. Those scans come from the public training set, so this is a technical check and not a measure of performance on new patients. See [TB56 results](docs/tb56-results.md).
 
 ## Inference overview
 
@@ -113,12 +117,12 @@ Predict one scan with the trained model:
 | `configs/` | Fold 0 and class-balanced experiment settings |
 | `scripts/` | nnU-Net ResEnc M launcher and controlled follow-up experiments |
 | `docs/` | Results, experiment notes, and model release instructions |
-| `viewer/` | Local browser-based scan and label viewer |
+| `viewer/` | Local browser-based scan and label viewer for TB56 or TA36 |
 | `submission/topbrain-ta36/` | Grand Challenge adapter, smoke tests, and packaging scripts |
 | `submission/topbrain-tb56/` | TB56 container: UZH artery ensemble plus our model for veins and external carotid vessels ([guide](submission/topbrain-tb56/README.md)) |
 | `tests/` | Small tests for splitting, coordinates, inference geometry, and metrics |
 
-Prepared data, run outputs, checkpoints, model packages, and container archives are excluded from Git. Follow the [submission guide](submission/topbrain-ta36/README.md) to rebuild the local package. Use the local viewer with Node.js via `cd viewer`, `npm.cmd install`, and `npm.cmd run dev` on Windows.
+Prepared data, run outputs, checkpoints, model packages, and container archives are excluded from Git. Follow the [submission guide](submission/topbrain-ta36/README.md) to rebuild the local package. Use the local viewer with Node.js via `cd viewer`, `npm.cmd install`, and `npm.cmd run dev` on Windows. It shows TB56 when `data/fold0-tb56` is prepared, otherwise TA36 from `data/fold0`. Predictions appear for the validation scans when they exist under `runs/`. The container's masks are read from `runs/tb56-container/predictions`.
 
 ## Scope and attribution
 

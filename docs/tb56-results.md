@@ -1,0 +1,37 @@
+# TB56 results
+
+TB56 adds veins (labels 37–48, CTA only) and external carotid vessels (49–56, MRA only) to the 36 arteries of TA36. The [submission container](../submission/topbrain-tb56/README.md) takes the arteries from the unmodified [UZH TA36 ensemble](https://zenodo.org/records/21959166) and the new vessels from this project's model, which was fine-tuned from UZH's ResEnc M weights.
+
+**None of these scores measure performance on unseen patients.** UZH trained its models on the same TopBrain release, so the artery scores are inflated in both tables. Only the veins and external carotids of the five held-out patients were new to our model's training labels. The cleanup rule was also chosen on those patients.
+
+## Local Fold 0
+
+Ten scans from five patients held out of our training, scored with the [official TB56 evaluator](https://github.com/CoWBenchmark/TopBrain_Eval_Metrics/tree/4015ea5ec5103fc152f47fd29fd813d1fc0ea11e).
+
+| Model | Dice ↑ | CTA Dice ↑ | MRA Dice ↑ | clDice ↑ | Side-road F1 ↑ | Component error ↓ | HD95 (mm) ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Submitted container](results/tb56-container.json) | 0.887 | 0.872 | 0.903 | 0.948 | 0.967 | 0.236 | 6.62 |
+| [Our 56-class model alone](results/tb56-resenc-m.json) | 0.767 | 0.742 | 0.792 | 0.849 | 0.873 | 1.105 | 18.04 |
+
+The linked JSON reports have all 12 official metrics pooled and by modality.
+
+## Grand Challenge validation phase
+
+The container was submitted to [Validation-TB56-Seg](https://topbrain2026.grand-challenge.org/evaluation/74bce336-11eb-43b9-8f8c-8323c2280af9/) on 27 December 2026. All six scans succeeded on an NVIDIA T4 in 5 to 8 minutes each, against a limit of 15 minutes.
+
+| Metric | Mean ± SD |
+|---|---:|
+| Dice ↑ | 0.911 ± 0.040 |
+| clDice ↑ | 0.963 ± 0.034 |
+| Component error ↓ | 0.147 ± 0.095 |
+| HD95 (mm) ↓ | 3.458 ± 5.819 |
+| Invalid neighbors ↓ | 0.000 ± 0.000 |
+| Side-road vessel F1 ↑ | 0.917 ± 0.223 |
+| Foreground contamination ratio ↓ | 0.001 ± 0.003 |
+| Foreground contamination sources ↓ | 0.021 ± 0.030 |
+| Undersegmentation ratio ↓ | 0.035 ± 0.023 |
+| Undersegmented classes ↓ | 0.196 ± 0.113 |
+| Background contamination voxels ↓ | 1236 ± 2607 |
+| Background contamination sources ↓ | 4.500 ± 1.975 |
+
+This phase is a technical check. Its six scans come from the public training set (patients 004, 017 and 022), and our model trained on 017 and 022. The organizers ask teams not to select models with it, so its scores and ranking say little about the hidden test. The container has not been submitted to the final test.

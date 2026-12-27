@@ -2,7 +2,7 @@
 
 This package adapts the released ArteryTrace-3D nnU-Net ResEnc M Fold 0 model to the official TopBrain 2026 Grand Challenge interface. It predicts 36 artery classes plus background for one CTA or MRA volume at a time.
 
-TopBrain 2026 closed before a submission was made, so this package is kept as an archival standalone Docker inference container. It uses one patient-grouped fold, is not a clinical tool, and does not claim to match the challenge winners. Local Fold 0 results are in [`../../docs/ta36-results.md`](../../docs/ta36-results.md).
+The TopBrain 2026 TA36 track closed before a submission was made, so this package is kept as an archival standalone Docker inference container. It uses one patient-grouped fold, is not a clinical tool, and does not claim to match the challenge winners. Local Fold 0 results are in [`../../docs/ta36-results.md`](../../docs/ta36-results.md).
 
 ## Model files
 
