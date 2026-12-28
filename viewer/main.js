@@ -33,6 +33,9 @@ const labelSources = {
   resenc: 'nnU-Net ResEnc M',
 };
 const modalities = { ct: 'CTA', mr: 'MRA' };
+// 3D maps sit on the page's own tint. Scan slices stay on black, where faint contrast is easiest to see.
+const darkMode = matchMedia('(prefers-color-scheme: dark)');
+const mapBackground = () => (darkMode.matches ? [27 / 255, 28 / 255, 33 / 255, 1] : [248 / 255, 249 / 255, 252 / 255, 1]);
 const splits = { validation: 'Validation', train: 'Training' };
 
 let cases = [];
@@ -123,6 +126,7 @@ async function load() {
   ];
 
   try {
+    nv.opts.backColor = is3D ? mapBackground() : [0, 0, 0, 1];
     await nv.loadVolumes(volumes);
     if (nv.volumes.length !== volumes.length) throw new Error('Some scan files could not be opened.');
     nv.setInterpolation(true);
@@ -162,6 +166,11 @@ for (const [button, selectedView] of [[render, 'render'], [slices, 'slices']]) {
   });
 }
 
+darkMode.addEventListener('change', () => {
+  if (!ready || view !== 'render') return;
+  nv.opts.backColor = mapBackground();
+  nv.drawScene();
+});
 plane.addEventListener('change', () => nv.setSliceType(sliceTypes[plane.value]));
 opacity.addEventListener('input', () => {
   byId('opacity-value').value = `${opacity.value}%`;

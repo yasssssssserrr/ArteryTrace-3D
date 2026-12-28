@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>ArteryTrace | Scan Viewer</title>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/main.js"></script>
@@ -17,7 +18,7 @@
       <span>ArteryTrace</span>
       <span class="brand-divider">TopBrain TB56</span>
     </div>
-    <div class="local"><span aria-hidden="true"></span> Local dataset</div>
+    <div class="local">Local dataset</div>
   </header>
 
   <main>
@@ -97,7 +98,24 @@
         </div>
       </section>
     </div>
-    <footer class="page-footer">Research visualization. Colors distinguish vessel labels.</footer>
+    <section class="offset" aria-labelledby="sources-heading">
+      <h2 id="sources-heading">Where the labels come from</h2>
+      <div class="cards">
+        <article class="card">
+          <h3>Reference annotation</h3>
+          <p>The TopBrain organizers' labels, available for every scan.</p>
+        </article>
+        <article class="card">
+          <h3>Submitted container</h3>
+          <p>Arteries from UZH's three published models. Veins and external carotids from this project's model.</p>
+        </article>
+        <article class="card">
+          <h3>nnU-Net ResEnc M</h3>
+          <p>This project's model alone, labeling all 56 vessels.</p>
+        </article>
+      </div>
+    </section>
+    <footer class="page-footer">Research visualization, not for clinical use. Colors distinguish vessel labels. Model predictions are shown for validation scans only.</footer>
   </main>
 </body>
 </html>
