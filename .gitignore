@@ -6,5 +6,4 @@ __pycache__/
 .ruff_cache/
 data/
 runs/
-model-release/
 viewer/node_modules/

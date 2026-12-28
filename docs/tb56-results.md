@@ -1,6 +1,6 @@
 # TB56 results
 
-TB56 adds veins (labels 37–48, CTA only) and external carotid vessels (49–56, MRA only) to the 36 arteries of TA36. The [submission container](../submission/topbrain-tb56/README.md) takes the arteries from the unmodified [UZH TA36 ensemble](https://zenodo.org/records/21959166) and the new vessels from this project's model, which was fine-tuned from UZH's ResEnc M weights.
+TB56 has 36 arteries (labels 1–36), veins (37–48, CTA only) and external carotid vessels (49–56, MRA only). The [submission container](../submission/topbrain-tb56/README.md) takes the arteries from the unmodified [UZH TA36 ensemble](https://zenodo.org/records/21959166) and the new vessels from this project's model, which was fine-tuned from UZH's ResEnc M weights.
 
 **None of these scores measure performance on unseen patients.** UZH trained its models on the same TopBrain release, so the artery scores are inflated in both tables. Only the veins and external carotids of the five held-out patients were new to our model's training labels. The cleanup rule was also chosen on those patients.
 
@@ -34,4 +34,8 @@ The container was submitted to [Validation-TB56-Seg](https://topbrain2026.grand-
 | Background contamination voxels ↓ | 1236 ± 2607 |
 | Background contamination sources ↓ | 4.500 ± 1.975 |
 
-This phase is a technical check. Its six scans come from the public training set (patients 004, 017 and 022), and our model trained on 017 and 022. The organizers ask teams not to select models with it, so its scores and ranking say little about the hidden test. The container has not been submitted to the final test.
+This phase is a technical check. Its six scans come from the public training set (patients 004, 017 and 022), and our model trained on 017 and 022. The organizers ask teams not to select models with it, so its scores and ranking say little about the hidden test.
+
+## Final test
+
+The same container and model were submitted to FinalTest-TB56-Seg on 28 December 2026. The result is pending.

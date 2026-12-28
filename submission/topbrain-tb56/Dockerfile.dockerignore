@@ -1,5 +1,4 @@
 *
-!src/coordmednext_ta36/*.py
-!submission/topbrain-ta36/*.py
+!src/arterytrace/*.py
 !submission/topbrain-tb56/*.py
 !submission/topbrain-tb56/requirements.txt

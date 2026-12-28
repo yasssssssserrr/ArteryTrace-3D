@@ -1,7 +1,6 @@
 """Check a TopBrain output mask against its local test input."""
 
 import argparse
-import os
 from pathlib import Path
 
 import numpy as np
@@ -33,10 +32,7 @@ def main() -> None:
         "direction": np.allclose(image.GetDirection(), mask.GetDirection(), atol=1e-5),
     }
     labels = sitk.GetArrayViewFromImage(mask)
-    max_label = 56 if os.environ.get("TOPBRAIN_TRACK", "ta36").lower() == "tb56" else 36
-    checks[f"Labels 0..{max_label}"] = (
-        labels.size > 0 and labels.min() >= 0 and labels.max() <= max_label
-    )
+    checks["Labels 0..56"] = labels.size > 0 and labels.min() >= 0 and labels.max() <= 56
     for name, passed in checks.items():
         print(f"{name}: {'OK' if passed else 'FAILED'}")
     if not all(checks.values()):

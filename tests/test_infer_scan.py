@@ -12,13 +12,13 @@ def _make_fake_model(root: Path) -> Path:
     (model_dir / "fold_0").mkdir(parents=True)
     (model_dir / "dataset.json").write_text("{}", encoding="utf-8")
     (model_dir / "plans.json").write_text("{}", encoding="utf-8")
-    (model_dir / "fold_0/checkpoint_latest.pth").write_bytes(b"weights")
+    (model_dir / "fold_0/checkpoint_final.pth").write_bytes(b"weights")
     return model_dir
 
 
 def test_default_output_path():
-    assert infer_scan.default_output_path(Path("scans/case01.nii.gz")) == Path("scans/case01_arteries.nii.gz")
-    assert infer_scan.default_output_path(Path("scans/case01.mha")) == Path("scans/case01_arteries.mha")
+    assert infer_scan.default_output_path(Path("scans/case01.nii.gz")) == Path("scans/case01_vessels.nii.gz")
+    assert infer_scan.default_output_path(Path("scans/case01.mha")) == Path("scans/case01_vessels.mha")
 
 
 def test_infer_scan_preserves_geometry_and_validates_labels(tmp_path, monkeypatch):
@@ -44,8 +44,8 @@ def test_infer_scan_preserves_geometry_and_validates_labels(tmp_path, monkeypatc
     monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
     monkeypatch.setattr(infer_scan.subprocess, "run", fake_run)
 
-    out_path = infer_scan.infer_scan(scan_path, model_dir=model_dir, device="cpu")
-    assert out_path == tmp_path / "sample_arteries.mha"
+    out_path = infer_scan.infer_scan(scan_path, model_dir, "ct", device="cpu")
+    assert out_path == tmp_path / "sample_vessels.mha"
     saved = sitk.ReadImage(str(out_path))
     assert saved.GetSize() == img.GetSize()
     assert saved.GetSpacing() == img.GetSpacing()
@@ -61,20 +61,20 @@ def test_infer_scan_rejects_bad_dimension_and_invalid_label(tmp_path, monkeypatc
     img_2d = tmp_path / "slice.mha"
     sitk.WriteImage(sitk.GetImageFromArray(np.zeros((8, 8), dtype=np.uint8)), str(img_2d))
     with pytest.raises(ValueError, match="3D scan"):
-        infer_scan.infer_scan(img_2d, model_dir=model_dir, device="cpu")
+        infer_scan.infer_scan(img_2d, model_dir, "ct", device="cpu")
 
     img_3d = tmp_path / "vol.nii.gz"
     sitk.WriteImage(sitk.GetImageFromArray(np.zeros((4, 4, 4), dtype=np.int16)), str(img_3d))
 
     def bad_label_run(command, check):
         out_dir = Path(command[command.index("-o") + 1])
-        bad = np.full((4, 4, 4), 37, dtype=np.uint8)
+        bad = np.full((4, 4, 4), 57, dtype=np.uint8)
         sitk.WriteImage(sitk.GetImageFromArray(bad), str(out_dir / "case.nii.gz"))
 
     monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
     monkeypatch.setattr(infer_scan.subprocess, "run", bad_label_run)
-    with pytest.raises(RuntimeError, match="0..36"):
-        infer_scan.infer_scan(img_3d, model_dir=model_dir, device="cpu")
+    with pytest.raises(RuntimeError, match="0..56"):
+        infer_scan.infer_scan(img_3d, model_dir, "ct", device="cpu")
 
 
 def test_infer_scan_predicts_in_lps_and_restores_input_orientation(tmp_path, monkeypatch):
@@ -94,14 +94,13 @@ def test_infer_scan_predicts_in_lps_and_restores_input_orientation(tmp_path, mon
 
     monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
     monkeypatch.setattr(infer_scan.subprocess, "run", fake_run)
-    saved = sitk.ReadImage(str(infer_scan.infer_scan(scan_path, model_dir=model_dir, device="cpu")))
+    saved = sitk.ReadImage(str(infer_scan.infer_scan(scan_path, model_dir, "ct", device="cpu")))
     assert saved.GetDirection() == img.GetDirection()
     assert np.argwhere(sitk.GetArrayFromImage(saved)).tolist() == [[1, 1, 2]]
 
 
-def test_local_model_uses_final_checkpoint_and_masks_tb56_by_modality(tmp_path, monkeypatch):
+def test_uses_final_checkpoint_and_drops_classes_absent_from_the_modality(tmp_path, monkeypatch):
     model_dir = _make_fake_model(tmp_path)
-    (model_dir / "fold_0/checkpoint_latest.pth").rename(model_dir / "fold_0/checkpoint_final.pth")
     scan_path = tmp_path / "scan.nii.gz"
     sitk.WriteImage(sitk.GetImageFromArray(np.zeros((1, 1, 4), dtype=np.int16)), str(scan_path))
 
@@ -113,17 +112,12 @@ def test_local_model_uses_final_checkpoint_and_masks_tb56_by_modality(tmp_path, 
 
     monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
     monkeypatch.setattr(infer_scan.subprocess, "run", fake_run)
-    with pytest.raises(ValueError, match="modality"):
-        infer_scan.infer_scan(scan_path, model_dir=model_dir, device="cpu", max_label=56)
     for modality, expected in [("mr", [36, 0, 0, 49]), ("ct", [36, 37, 48, 0])]:
-        out = infer_scan.infer_scan(
-            scan_path, model_dir=model_dir, device="cpu", max_label=56, modality=modality
-        )
+        out = infer_scan.infer_scan(scan_path, model_dir, modality, device="cpu")
         assert sitk.GetArrayFromImage(sitk.ReadImage(str(out))).ravel().tolist() == expected
 
 
-def test_incomplete_custom_model_folder_is_never_downloaded_into(tmp_path):
-    (tmp_path / "plans.json").write_text("mine", encoding="utf-8")
-    with pytest.raises(FileNotFoundError, match="No complete model"):
-        infer_scan.ensure_model(tmp_path)
-    assert [path.name for path in tmp_path.iterdir()] == ["plans.json"]
+def test_incomplete_model_folder_names_the_missing_files(tmp_path):
+    (tmp_path / "plans.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="dataset.json, fold_0/checkpoint_final.pth"):
+        infer_scan.require_model(tmp_path)

@@ -30,23 +30,12 @@ const sliceTypes = {
 const labelSources = {
   reference: 'Reference annotation',
   container: 'Submitted container',
-  prediction: 'CoordMedNeXt baseline',
-  balanced: 'CoordMedNeXt class balanced',
   resenc: 'nnU-Net ResEnc M',
 };
 const modalities = { ct: 'CTA', mr: 'MRA' };
-const tracks = {
-  ta36: { name: 'TopBrain TA36', labels: 36, intro: 'Explore 36 artery labels on CTA and MRA scans.' },
-  tb56: {
-    name: 'TopBrain TB56',
-    labels: 56,
-    intro: 'Explore 36 artery labels on CTA and MRA scans, plus veins on CTA and external carotids on MRA.',
-  },
-};
 const splits = { validation: 'Validation', train: 'Training' };
 
 let cases = [];
-let track = tracks.ta36;
 let view = 'render';
 let loading = false;
 let ready = false;
@@ -125,7 +114,7 @@ async function load() {
     url: `/api/${source.value}/${entry.id}.nii.gz`,
     colormap: 'random',
     cal_min: 0,
-    cal_max: track.labels,
+    cal_max: 56,
     opacity: is3D ? 1 : Number(opacity.value) / 100,
   };
   const volumes = is3D ? [labels] : [
@@ -192,12 +181,8 @@ reset.addEventListener('click', () => {
 try {
   await nv.attachTo('gl');
   const response = await fetch('/api/cases', { cache: 'no-store' });
-  if (!response.ok) throw new Error('Could not read the Fold 0 manifest. Run ta36 prepare first.');
-  const dataset = await response.json();
-  cases = dataset.cases;
-  track = tracks[dataset.track];
-  byId('track-name').textContent = track.name;
-  byId('track-intro').textContent = track.intro;
+  if (!response.ok) throw new Error('Could not read the Fold 0 manifest. Run arterytrace prepare first.');
+  cases = await response.json();
   if (!cases.length) throw new Error('The Fold 0 manifest contains no scans.');
   selectScans();
   await load();

@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .config import NUM_CLASSES
 from .data import load_manifest, write_json
 from .geometry import label_array, load_volume, require_same_grid
 
@@ -56,15 +55,10 @@ def evaluate_fold(cache: Path, predictions: Path, output: Path) -> None:
 
     require_evaluator_revision(Path(cls_avg_invalid_neighbors.__file__).resolve().parents[1])
     manifest, manifest_hash = load_manifest(cache)
-    track = manifest.get("track", "ta36")
-    num_classes = manifest.get("num_classes", NUM_CLASSES)
-    neighbor_filename = (
-        "valid_neighbors_tb56.json" if track == "tb56" else "valid_neighbors_ta36.json"
-    )
-    neighbor_map = Path(cls_avg_invalid_neighbors.__file__).with_name(neighbor_filename)
+    neighbor_map = Path(cls_avg_invalid_neighbors.__file__).with_name("valid_neighbors_tb56.json")
     if not neighbor_map.is_file():
         raise RuntimeError(
-            f"The evaluator omits {neighbor_filename} for track {track}. "
+            f"The evaluator omits {neighbor_map.name}. "
             "Install the matching TopBrain_Eval_Metrics checkout in editable mode."
         )
 
@@ -89,7 +83,7 @@ def evaluate_fold(cache: Path, predictions: Path, output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     root = Path(manifest["dataset_root"])
 
-    with TemporaryDirectory(prefix=f"{track}-eval-", dir=output) as temporary:
+    with TemporaryDirectory(prefix="tb56-eval-", dir=output) as temporary:
         staging = Path(temporary)
         ground_truth = staging / "ground-truth"
         ground_truth.mkdir()
@@ -97,7 +91,7 @@ def evaluate_fold(cache: Path, predictions: Path, output: Path) -> None:
             native = load_volume(root / case["label"])
             predicted = load_volume(predictions / name)
             require_same_grid(native, predicted, name)
-            label_array(predicted, name, num_classes=num_classes)
+            label_array(predicted, name)
             # The official evaluator pairs independently sorted paths.
             shutil.copyfile(root / case["label"], ground_truth / name)
 

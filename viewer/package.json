@@ -1,5 +1,5 @@
 {
-  "name": "ta36-viewer",
+  "name": "arterytrace-viewer",
   "private": true,
   "type": "module",
   "dependencies": {

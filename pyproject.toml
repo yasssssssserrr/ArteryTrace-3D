@@ -3,12 +3,11 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "coordmednext-ta36"
-version = "0.1.0"
-description = "Single-stage cerebral artery segmentation for TopBrain TA36"
+name = "arterytrace"
+version = "0.2.0"
+description = "Brain vessel segmentation in CTA and MRA scans for TopBrain TB56"
 requires-python = ">=3.10,<3.11"
 dependencies = [
-    "monai==1.5.1",
     "nibabel==5.1.0",
     "numpy==1.25.2",
     "scipy==1.11.4",
@@ -19,7 +18,7 @@ dependencies = [
 test = ["pytest==8.4.2"]
 
 [project.scripts]
-ta36 = "coordmednext_ta36.cli:main"
+arterytrace = "arterytrace.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

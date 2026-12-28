@@ -38,7 +38,8 @@ def test_prepare_fits_plan_on_training_pairs_only(tmp_path, monkeypatch):
     def nn(command, *args):
         dataset = json.loads((raw / "dataset.json").read_text())
         assert dataset["numTraining"] == len(dataset["dataset"])
-        assert set(dataset["labels"].values()) == set(range(37))
+        assert args[1] == "56"
+        assert set(dataset["labels"].values()) == set(range(57))
         calls.append((command, sorted(dataset["dataset"])))
 
     monkeypatch.setattr(resenc_m, "nn", nn)
@@ -62,26 +63,8 @@ def test_rejects_patient_in_both_groups(tmp_path):
         resenc_m.fold_cases(manifest)
 
 
-def test_tb56_prepare_and_pretrained_weights_flag(tmp_path, monkeypatch):
-    pytest.importorskip("topbrain25_eval.constants")
-    manifest = paired_manifest(tmp_path)
-    groups = resenc_m.fold_cases(manifest)
-    raw, pre = tmp_path / "raw", tmp_path / "pre"
-    raw.mkdir()
-    pre.mkdir()
-
-    monkeypatch.setattr(resenc_m, "DATASET", "Dataset056_TB56Fold0")
-    monkeypatch.setattr(resenc_m, "DATASET_ID", "56")
+def test_new_run_starts_from_the_pretrained_weights(tmp_path, monkeypatch):
     monkeypatch.setattr(resenc_m, "RUN", tmp_path)
-
-    def nn(command, *args):
-        assert args[1] == "56"
-        dataset = json.loads((raw / "dataset.json").read_text())
-        assert set(dataset["labels"].values()) == set(range(57))
-
-    monkeypatch.setattr(resenc_m, "nn", nn)
-    resenc_m.prepare(manifest, "hash56", groups, raw, pre)
-
     ckpt = tmp_path / "uzh.pth"
     ckpt.write_bytes(b"weights")
     train_calls = []
@@ -116,12 +99,7 @@ def test_pretrained_weights_must_share_the_scan_orientation(tmp_path):
     resenc_m.check_pretrained_reader(weights)
 
 
-@pytest.mark.parametrize("dataset_id, expected", [("56", [36, 0, 0, 49]), ("36", [36, 37, 48, 49])])
-def test_published_tb56_masks_drop_classes_the_modality_never_labels(
-    tmp_path, monkeypatch, dataset_id, expected,
-):
-    monkeypatch.setattr(resenc_m, "DATASET_ID", dataset_id)
-
+def test_published_masks_drop_classes_the_modality_never_labels(tmp_path, monkeypatch):
     def evaluate(cache, predictions, evaluation):
         evaluation.mkdir()
         (evaluation / "summary.json").write_text("{}")
@@ -133,7 +111,7 @@ def test_published_tb56_masks_drop_classes_the_modality_never_labels(
     nib.save(nib.Nifti1Image(labels, affine), tmp_path / name)
     resenc_m.publish_evaluation(tmp_path, tmp_path / "out", {name})
     saved = nib.load(tmp_path / "out/predictions" / name)
-    assert np.asarray(saved.dataobj).ravel().tolist() == expected
+    assert np.asarray(saved.dataobj).ravel().tolist() == [36, 0, 0, 49]
     assert np.allclose(saved.affine, affine)
 
 
@@ -167,7 +145,7 @@ def test_run_folder_refuses_a_different_experiment(tmp_path, monkeypatch):
     resenc_m.check_experiment(output, resenc_m.TRAINER, first)
     resenc_m.check_experiment(output, resenc_m.TRAINER, first)
     for trainer, weights in [(resenc_m.TRAINER, second), (resenc_m.TRAINER, None),
-                             (resenc_m.CENTERLINE_TRAINER, first)]:
+                             ("nnUNetTrainer_250epochs_SideSwap", first)]:
         with pytest.raises(ValueError, match="--run-name"):
             resenc_m.check_experiment(output, trainer, weights)
 
@@ -233,4 +211,4 @@ def test_training_always_runs_through_the_project_entry(monkeypatch):
     monkeypatch.setenv("nnUNet_extTrainer", "")
     monkeypatch.setattr(resenc_m.subprocess, "run", lambda command, **kwargs: commands.append(command))
     resenc_m.train_fold("nnUNetTrainer_250epochs_SideSwap", "--c")
-    assert "train_ta36.py" in str(commands[0][1]) and commands[0][-1] == "--c"
+    assert commands[0][1].name == "train.py" and commands[0][1].is_file() and commands[0][-1] == "--c"

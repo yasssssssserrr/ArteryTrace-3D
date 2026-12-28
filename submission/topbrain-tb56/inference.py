@@ -16,7 +16,7 @@ from nnunetv2.utilities.get_network_from_plans import get_network_from_plans
 from nnunetv2.utilities.plans_handling.plans_handler import PlansManager
 from scipy.ndimage import find_objects
 
-from coordmednext_ta36.geometry import ABSENT_VESSELS
+from arterytrace.geometry import ABSENT_VESSELS
 from fusion import fuse, merge, most_likely
 from uzh_primus import build_primus
 

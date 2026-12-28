@@ -1,6 +1,6 @@
 # Builds the container and runs both interfaces under Grand Challenge's limits. -Save also writes the upload archives.
 param(
-    [string]$InputRoot = (Join-Path $PSScriptRoot '..\topbrain-ta36\test\input'),
+    [string]$InputRoot = (Join-Path $PSScriptRoot 'test\input'),
     # The CUDA 12.6 image supports the challenge's T4 but no RTX 50 card. Use cpu on such a machine.
     [ValidateSet('cuda', 'cpu')][string]$Device = 'cuda',
     [switch]$Save

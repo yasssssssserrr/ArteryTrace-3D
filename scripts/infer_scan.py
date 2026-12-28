@@ -1,4 +1,4 @@
-"""Run a released or locally trained ArteryTrace-3D ResEnc M model on one CTA or MRA scan."""
+"""Run a trained TB56 ResEnc M model on one CTA or MRA scan."""
 
 from __future__ import annotations
 
@@ -13,22 +13,19 @@ import numpy as np
 import SimpleITK as sitk
 import torch
 
-from coordmednext_ta36.geometry import mask_absent_vessels
+from arterytrace.geometry import NUM_CLASSES, mask_absent_vessels
 
 ROOT = Path(__file__).resolve().parents[1]
-HF_REPO_ID = "Lopinx2/arterytrace-3d-resencm-ta36"
-DEFAULT_MODEL_DIR = ROOT / "model-release" / "arterytrace-3d-resencm-ta36"
-# nnU-Net deletes checkpoint_latest.pth when training finishes. The TA36 release only has that one.
-CHECKPOINTS = ("checkpoint_final.pth", "checkpoint_latest.pth")
-RELEASE_FILES = ("dataset.json", "plans.json", "fold_0/checkpoint_latest.pth")
+CHECKPOINT = "checkpoint_final.pth"
+MODEL_FILES = ("dataset.json", "plans.json", f"fold_0/{CHECKPOINT}")
 
 
 def default_output_path(input_path: Path) -> Path:
     name = input_path.name
     if name.lower().endswith(".nii.gz"):
-        return input_path.with_name(f"{name[:-7]}_arteries.nii.gz")
+        return input_path.with_name(f"{name[:-7]}_vessels.nii.gz")
     ext = input_path.suffix or ".nii.gz"
-    return input_path.with_name(f"{input_path.stem}_arteries{ext}")
+    return input_path.with_name(f"{input_path.stem}_vessels{ext}")
 
 
 def find_tool(name: str) -> str:
@@ -61,39 +58,19 @@ def select_device(requested: str) -> str:
     return "cpu"
 
 
-def find_checkpoint(model_dir: Path) -> str | None:
-    if not all((model_dir / name).is_file() for name in ("dataset.json", "plans.json")):
-        return None
-    return next((name for name in CHECKPOINTS if (model_dir / "fold_0" / name).is_file()), None)
-
-
-def ensure_model(model_dir: Path) -> Path:
-    if find_checkpoint(model_dir):
-        return model_dir
-    if model_dir.resolve() != DEFAULT_MODEL_DIR.resolve():
-        raise FileNotFoundError(
-            f"No complete model in {model_dir}. Expected dataset.json, plans.json and "
-            f"fold_0/{' or fold_0/'.join(CHECKPOINTS)}"
-        )
-
-    # The hf tool is installed with nnU-Net's own dependencies.
-    subprocess.run([find_tool("hf"), "download", HF_REPO_ID, *RELEASE_FILES, "--local-dir", str(model_dir)],
-                   check=True)
-    if not find_checkpoint(model_dir):
-        raise FileNotFoundError(f"Incomplete model folder at {model_dir}; expected {RELEASE_FILES}")
-    return model_dir
+def require_model(model_dir: Path) -> None:
+    missing = [name for name in MODEL_FILES if not (model_dir / name).is_file()]
+    if missing:
+        raise FileNotFoundError(f"No complete model in {model_dir}. Missing {', '.join(missing)}")
 
 
 def infer_scan(
     input_path: Path,
+    model_dir: Path,
+    modality: str,
     output_path: Path | None = None,
-    model_dir: Path = DEFAULT_MODEL_DIR,
     device: str = "auto",
-    max_label: int = 36,
-    modality: str | None = None,
 ) -> Path:
-    if max_label > 36 and modality is None:
-        raise ValueError("TB56 needs the modality (ct or mr) to remove classes it never labels")
     if not input_path.is_file():
         raise FileNotFoundError(f"Input scan not found: {input_path}")
 
@@ -101,8 +78,7 @@ def infer_scan(
     if img.GetDimension() != 3:
         raise ValueError(f"Expected a 3D scan, got {img.GetDimension()}D image: {input_path}")
 
-    resolved_model = ensure_model(model_dir)
-    checkpoint = find_checkpoint(resolved_model)
+    require_model(model_dir)
     predict_cmd = find_tool("nnUNetv2_predict_from_modelfolder")
     resolved_device = select_device(device)
     target = output_path or default_output_path(input_path)
@@ -128,9 +104,9 @@ def infer_scan(
             predict_cmd,
             "-i", str(in_dir),
             "-o", str(out_dir),
-            "-m", str(resolved_model),
+            "-m", str(model_dir),
             "-f", "0",
-            "-chk", checkpoint,
+            "-chk", CHECKPOINT,
             "--disable_tta",
             "-npp", "1",
             "-nps", "1",
@@ -149,13 +125,12 @@ def infer_scan(
         expected_shape = tuple(reversed(img.GetSize()))
         if labels.shape != expected_shape:
             raise RuntimeError(f"Prediction shape {labels.shape} does not match input {expected_shape}")
-        if labels.min() < 0 or labels.max() > max_label:
+        if labels.min() < 0 or labels.max() >= NUM_CLASSES:
             raise RuntimeError(
-                f"Predicted labels must be in 0..{max_label}, got {labels.min()}..{labels.max()}"
+                f"Predicted labels must be in 0..{NUM_CLASSES - 1}, got {labels.min()}..{labels.max()}"
             )
 
-        if modality is not None:
-            labels = mask_absent_vessels(labels, modality)
+        labels = mask_absent_vessels(labels, modality)
         result = sitk.GetImageFromArray(labels.astype(np.uint8, copy=False))
         result.CopyInformation(img)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -164,32 +139,15 @@ def infer_scan(
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(
-        description="Segment one CTA or MRA scan with the released TA36 model or a local TB56 model."
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Input 3D scan (.nii.gz, .nii, .mha, etc.)")
-    parser.add_argument("-o", "--output", type=Path, help="Output mask path (defaults to <input>_arteries.<ext>)")
-    parser.add_argument(
-        "--model-dir",
-        type=Path,
-        default=DEFAULT_MODEL_DIR,
-        help=f"Local model folder. Only the default folder downloads {HF_REPO_ID}",
-    )
+    parser.add_argument("--model-dir", type=Path, required=True, help="nnU-Net model folder that contains fold_0")
+    parser.add_argument("--modality", choices=("ct", "mr"), required=True, help="Scan type")
+    parser.add_argument("-o", "--output", type=Path, help="Output mask path (defaults to <input>_vessels.<ext>)")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
-    parser.add_argument("--track", choices=("ta36", "tb56"), default="ta36")
-    parser.add_argument("--modality", choices=("ct", "mr"), help="Scan type, required for tb56")
     args = parser.parse_args(argv)
-    if args.track == "tb56" and (args.modality is None or args.model_dir == DEFAULT_MODEL_DIR):
-        parser.error("tb56 needs --modality and --model-dir with a trained TB56 model")
-    out = infer_scan(
-        args.input,
-        args.output,
-        args.model_dir,
-        args.device,
-        max_label=56 if args.track == "tb56" else 36,
-        modality=args.modality,
-    )
-    print(f"Saved artery mask to {out}")
+    out = infer_scan(args.input, args.model_dir, args.modality, args.output, args.device)
+    print(f"Saved vessel mask to {out}")
 
 
 if __name__ == "__main__":

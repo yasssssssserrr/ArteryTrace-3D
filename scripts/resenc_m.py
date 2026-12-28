@@ -1,35 +1,27 @@
-"""Fold 0 comparison using the upstream nnU-Net v2 ResEnc M pipeline."""
+"""Train and score nnU-Net v2 ResEnc M on TB56 Fold 0."""
 
 import argparse
 import json
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
 import nibabel as nib
 from filelock import FileLock
 
-from coordmednext_ta36.data import load_manifest, write_json
-from coordmednext_ta36.evaluate import EVALUATOR_REVISION, evaluate_fold
-from coordmednext_ta36.geometry import load_volume, mask_absent_vessels
+from arterytrace.data import load_manifest, write_json
+from arterytrace.evaluate import EVALUATOR_REVISION, evaluate_fold
+from arterytrace.geometry import load_volume, mask_absent_vessels
 
 ROOT = Path(__file__).resolve().parents[1]
-CACHE = ROOT / "data/fold0"
-RUN = ROOT / "runs/resenc-m-fold0"
-DATASET = "Dataset036_TA36Fold0"
-DATASET_ID = "36"
-TRACK_SETTINGS = {
-    "ta36": (ROOT / "data/fold0", ROOT / "runs/resenc-m-fold0", "Dataset036_TA36Fold0", "36"),
-    "tb56": (ROOT / "data/fold0-tb56", ROOT / "runs/resenc-m-tb56-lps-fold0", "Dataset056_TB56Fold0", "56"),
-}
+CACHE = ROOT / "data/fold0-tb56"
+RUN = ROOT / "runs/resenc-m-tb56-lps-fold0"
+DATASET = "Dataset056_TB56Fold0"
+DATASET_ID = "56"
 PLANS = "nnUNetResEncUNetMPlans"
 # Keeps the native LPS voxel order that the UZH pretrained weights were trained on.
 READER = "SimpleITKIO"
 TRAINER = "nnUNetTrainerNoMirroring"
-CENTERLINE_TRAINER = "nnUNetTrainerTA36CenterlineRecall"
-BINARY_TRAINER = "nnUNetTrainerTA36BinaryVessels"
-INITIALIZED_TRAINER = "nnUNetTrainerTA36VesselInitialized"
 NN_BIN = ROOT / ".venv-nnunet" / ("Scripts" if os.name == "nt" else "bin")
 
 
@@ -98,12 +90,10 @@ def check_experiment(output, trainer, pretrained_weights):
 def prepare(manifest, digest, groups, raw, pre):
     from topbrain25_eval.constants import MUL_CLASS_LABEL_MAP
 
-    max_label = 56 if DATASET_ID == "56" else 36
     descriptor = {
         "channel_names": {"0": "angiography"},
         "labels": {("background" if k == "0" else v): int(k)
-                   for k, v in MUL_CLASS_LABEL_MAP.items()
-                   if int(k) <= max_label},
+                   for k, v in MUL_CLASS_LABEL_MAP.items()},
         "file_ending": ".nii.gz",
         "overwrite_image_reader_writer": READER,
     }
@@ -152,7 +142,7 @@ def train_fold(trainer, *flags):
     trainers = ROOT / "scripts" / "nnunet_trainers"
     os.environ["nnUNet_extTrainer"] = str(trainers)
     python = NN_BIN / ("python.exe" if os.name == "nt" else "python")
-    subprocess.run([python, trainers / "train_ta36.py", *arguments], cwd=ROOT, check=True)
+    subprocess.run([python, trainers / "train.py", *arguments], cwd=ROOT, check=True)
 
 
 def checkpoint_flags(fold):
@@ -182,12 +172,9 @@ def publish_evaluation(source, output, expected_masks):
     predictions = output / "predictions"
     predictions.mkdir(parents=True, exist_ok=True)
     for filename in sorted(expected_masks):
-        if DATASET_ID == "56":
-            native = load_volume(source / filename)
-            labels = mask_absent_vessels(native.get_fdata().astype("uint8"), filename.split("_")[1])
-            nib.save(nib.Nifti1Image(labels, native.affine, native.header), predictions / filename)
-        else:
-            shutil.copy2(source / filename, predictions)
+        native = load_volume(source / filename)
+        labels = mask_absent_vessels(native.get_fdata().astype("uint8"), filename.split("_")[1])
+        nib.save(nib.Nifti1Image(labels, native.affine, native.header), predictions / filename)
     evaluation = output / "evaluation"
     evaluate_fold(CACHE, predictions, evaluation)
     return json.loads((evaluation / "summary.json").read_bytes())
@@ -207,42 +194,24 @@ def run_experiment(digest, validation, trainer, output, pretrained_weights=None)
         flags = checkpoint_flags(fold)
         if pretrained_weights is not None and not flags:
             flags = ["-pretrained_weights", str(pretrained_weights)]
-        elif trainer == INITIALIZED_TRAINER and not flags:
-            binary_fold = fold_directory(BINARY_TRAINER)
-            pretrained = binary_fold / "checkpoint_final.pth"
-            if not pretrained.is_file():
-                train_fold(BINARY_TRAINER, *checkpoint_flags(binary_fold))
-            if not pretrained.is_file():
-                raise RuntimeError(f"No completed binary checkpoint at {pretrained}")
-            flags = ["-pretrained_weights", str(pretrained)]
         train_fold(trainer, *flags)
     return publish_evaluation(val, output, expected_masks)
 
 
 def main():
+    global RUN
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--track", choices=("ta36", "tb56"), default="ta36",
-                        help="TopBrain track to prepare/train (ta36=37 classes, tb56=57 classes)")
     parser.add_argument("--pretrained-weights", type=Path, default=None,
                         help="Optional nnU-Net checkpoint (.pth) to fine-tune from")
     parser.add_argument("--trainer", default=TRAINER,
                         help="nnU-Net trainer name (e.g. nnUNetTrainer_250epochs_NoMirroring)")
     parser.add_argument("--run-name", type=run_name, default=None,
-                        help="Folder under runs/ for this experiment (default: the track's folder)")
-    experiments = parser.add_mutually_exclusive_group()
-    experiments.add_argument("--centerline-recall", action="store_true",
-                             help="Run the separate TA36 centerline recall experiment")
-    experiments.add_argument("--vessel-initialization", action="store_true",
-                             help="Pretrain on binary vessels, then transfer to the TA36 model")
+                        help=f"Folder under runs/ for this experiment (default: {RUN.name})")
     args = parser.parse_args()
-    if args.pretrained_weights is not None and not args.pretrained_weights.is_file():
-        raise FileNotFoundError(f"Pretrained weights not found: {args.pretrained_weights}")
     if args.pretrained_weights is not None:
-        if args.centerline_recall or args.vessel_initialization:
-            parser.error("--pretrained-weights applies only to a plain --trainer run")
+        if not args.pretrained_weights.is_file():
+            raise FileNotFoundError(f"Pretrained weights not found: {args.pretrained_weights}")
         check_pretrained_reader(args.pretrained_weights)
-    global CACHE, RUN, DATASET, DATASET_ID
-    CACHE, RUN, DATASET, DATASET_ID = TRACK_SETTINGS[args.track]
     if args.run_name is not None:
         RUN = ROOT / "runs" / args.run_name
     RUN.mkdir(parents=True, exist_ok=True)
@@ -259,12 +228,7 @@ def main():
             os.environ[key] = "1"
         os.environ["nnUNet_compile"] = "false"
         prepare(manifest, digest, groups, RUN / "raw" / DATASET, RUN / "preprocessed" / DATASET)
-        if args.centerline_recall:
-            run_experiment(digest, validation, CENTERLINE_TRAINER, RUN / "centerline-recall")
-        elif args.vessel_initialization:
-            run_experiment(digest, validation, INITIALIZED_TRAINER, RUN / "vessel-initialization")
-        else:
-            run_experiment(digest, validation, args.trainer, RUN, pretrained_weights=args.pretrained_weights)
+        run_experiment(digest, validation, args.trainer, RUN, pretrained_weights=args.pretrained_weights)
 
 
 if __name__ == "__main__":
