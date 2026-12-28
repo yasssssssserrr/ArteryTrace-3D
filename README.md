@@ -36,6 +36,10 @@ The arteries come from the organizers' [published UZH models](https://zenodo.org
 
 **These scores do not measure performance on new patients**, because UZH trained its models on the same public scans. The container passed Grand Challenge's validation phase on 27 December 2026 and was submitted to the final test on 28 December 2026. See [TB56 results](docs/tb56-results.md) for all metrics and limits.
 
+## Stenosis detection
+
+A second container, for the TopBrain stenosis track, measures the labeled vessels and grades 24 of them as normal, narrowed, blocked or missing. With expert masks of patients the grading model had not seen, it scores clearly better than only reporting missing vessels. On the 10 scans tested with predicted masks, which is what the container works with, it does not. See [stenosis results](docs/stenosis-results.md) and the [container guide](submission/topbrain-stenosis/README.md).
+
 ## Set up
 
 Use Python 3.10. Install `uv`, then create the main environment with the pinned [official evaluator](https://github.com/CoWBenchmark/TopBrain_Eval_Metrics/tree/4015ea5ec5103fc152f47fd29fd813d1fc0ea11e):
@@ -44,7 +48,7 @@ Use Python 3.10. Install `uv`, then create the main environment with the pinned 
 uv python install 3.10
 uv venv --python 3.10 .venv
 uv pip install --python .venv/Scripts/python.exe --index-url https://download.pytorch.org/whl/cu128 torch==2.8.0
-uv pip install --python .venv/Scripts/python.exe -e ".[test]"
+uv pip install --python .venv/Scripts/python.exe -e ".[stenosis,test]"
 git clone https://github.com/CoWBenchmark/TopBrain_Eval_Metrics.git data/vendor/TopBrain_Eval_Metrics
 git -C data/vendor/TopBrain_Eval_Metrics checkout --detach 4015ea5ec5103fc152f47fd29fd813d1fc0ea11e
 uv pip install --python .venv/Scripts/python.exe -e data/vendor/TopBrain_Eval_Metrics
@@ -102,12 +106,13 @@ npm.cmd run dev
 
 | Path | Contents |
 |---|---|
-| `src/arterytrace/` | Data checks, patient split and official scoring |
-| `scripts/` | nnU-Net ResEnc M training and single-scan prediction |
-| `submission/topbrain-tb56/` | Grand Challenge container |
+| `src/arterytrace/` | Data checks, patient split, official scoring and stenosis grading |
+| `scripts/` | nnU-Net ResEnc M training, single-scan prediction and stenosis model |
+| `submission/topbrain-tb56/` | Grand Challenge container for vessel segmentation |
+| `submission/topbrain-stenosis/` | Grand Challenge container for stenosis detection |
 | `viewer/` | Local browser viewer for scans and vessel labels |
 | `docs/` | Results |
-| `tests/` | Tests for the split, training launcher, prediction, container and scoring |
+| `tests/` | Tests for the split, training launcher, prediction, containers and scoring |
 
 Data, run outputs, checkpoints, model packages and container archives are excluded from Git.
 
