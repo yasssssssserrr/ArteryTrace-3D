@@ -38,7 +38,7 @@ The arteries come from the organizers' [published UZH models](https://zenodo.org
 
 ## Stenosis detection
 
-A second container, for the TopBrain stenosis track, measures the labeled vessels and grades 24 of them as normal, narrowed, blocked or missing. With expert masks of patients the grading model had not seen, it scores clearly better than only reporting missing vessels. On the 10 scans tested with predicted masks, which is what the container works with, it does not. See [stenosis results](docs/stenosis-results.md) and the [container guide](submission/topbrain-stenosis/README.md).
+A second container, for the TopBrain stenosis track, measures the labeled vessels and grades 24 of them as normal, narrowed, blocked or missing. With expert masks of patients the grading model had not seen, it scores clearly better than only reporting missing vessels. On the 10 scans tested with predicted masks, which is what the container works with, it does not. The container passed Grand Challenge's validation phase on 28 December 2026. See [stenosis results](docs/stenosis-results.md) and the [container guide](submission/topbrain-stenosis/README.md).
 
 ## Set up
 

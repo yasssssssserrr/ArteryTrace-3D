@@ -13,6 +13,17 @@ The [stenosis container](../submission/topbrain-stenosis/README.md) grades each 
 
 Accuracy is the balanced accuracy (0 to 1). The grade error is the balanced mean absolute error (0 to 4).
 
+## Grand Challenge validation phase
+
+The container was submitted to [Validation-Stenosis-Det](https://topbrain2026.grand-challenge.org/evaluation/00e32119-c7e6-4366-b736-bd4ce2f5cd29/) on 28 December 2026. All six scans succeeded on an NVIDIA T4, within the limit of 15 minutes each.
+
+| Metric | Score |
+|---|---:|
+| Balanced accuracy ↑ | 0.958 |
+| Balanced mean absolute grade error ↓ | 0.105 |
+
+This phase is a technical check, not a test on new patients. Its scans come from the public training set, which both the grading model and the UZH artery models were trained on. The table above is the better guide. The container has not been submitted to the final test, which was closed for this track on 28 December 2026.
+
 ## What this does and does not show
 
 - **The simulated flaws are not an independent test.** They come from the same method, at another strength, as the flaws used in training.
@@ -24,7 +35,7 @@ Accuracy is the balanced accuracy (0 to 1). The grade error is the balanced mean
 
 A vessel was graded "missing" in the training data exactly when the expert mask had no voxels of it, in all 35 cases.
 
-The container has not been submitted. [`stenosis.json`](results/stenosis.json) has the scores per vessel. The published scores were computed inside the container image. To repeat them, locally or there:
+[`stenosis.json`](results/stenosis.json) has the scores per vessel. The published scores were computed inside the container image. To repeat them, locally or there:
 
 ```powershell
 python scripts/stenosis_model.py evaluate --data <TB56 release folder> --metrics <TopBrain_Eval_Metrics>/stenosis_det_metrics/stenosis_metrics.py --predictions runs/tb56-container/predictions runs/resenc-m-tb56-lps-fold0/predictions --output docs/results/stenosis.json
