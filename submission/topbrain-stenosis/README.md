@@ -31,4 +31,4 @@ mkdir -p submission/topbrain-stenosis/dist
 docker save arterytrace-stenosis:latest | gzip > submission/topbrain-stenosis/dist/arterytrace-stenosis.tar.gz
 ```
 
-Upload this file together with the TB56 model archive, `arterytrace-tb56-model.tar.gz`. Set the algorithm to a T4 GPU and 32 GB of memory.
+The model upload holds the same `arterytrace-tb56` folder as the TB56 one. Grand Challenge rejects a file that another algorithm already uses, so add a text file to the archive to make it a different one. Set the algorithm to a T4 GPU and 32 GB of memory.
