@@ -64,6 +64,16 @@ def test_prepare_rejects_a_label_on_another_grid(dataset, tmp_path):
     assert not (tmp_path / "cache").exists()
 
 
+def test_prepare_rejects_a_scan_with_non_finite_values(dataset, tmp_path):
+    scan = dataset / IMAGES_DIR / "topcow_mr_002_0000.nii.gz"
+    native = nib.load(scan)
+    values = native.get_fdata(dtype=np.float32).copy()
+    values[0, 0, 0] = np.nan
+    nib.save(nib.Nifti1Image(values, native.affine), scan)
+    with pytest.raises(ValueError, match="Non-finite"):
+        prepare(dataset, tmp_path / "cache")
+
+
 def test_label_array_accepts_only_tb56_labels():
     labels = np.full((4, 4, 4), 56, dtype=np.uint8)
     assert label_array(nib.Nifti1Image(labels, np.eye(4)), "ok").max() == 56

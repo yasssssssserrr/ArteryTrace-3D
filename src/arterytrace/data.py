@@ -98,8 +98,11 @@ def prepare(root: Path, cache: Path) -> Path:
 
     records = []
     for case in cases:
+        image = load_volume(case.image)
         label = load_volume(case.label)
-        require_same_grid(load_volume(case.image), label, case.id)
+        require_same_grid(image, label, case.id)
+        if not np.isfinite(np.asanyarray(image.dataobj)).all():
+            raise ValueError(f"Non-finite image intensities in {case.image}")
         label_array(label, case.id)
         records.append(
             {
