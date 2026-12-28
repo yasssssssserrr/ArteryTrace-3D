@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ArteryTrace-3D">
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M45 27C45 19 38 19 38 8M45 27C45 18 57 19 57 8" stroke="#1fb894" stroke-width="6"/>
+    <path d="M19 27C19 18 7 19 7 8M19 27C19 19 26 19 26 8" stroke="#7a66d6" stroke-width="6"/>
+    <path d="M32 45C32 33 45 38 45 26" stroke="#1fb894" stroke-width="7.5"/>
+    <path d="M32 45C32 33 19 38 19 26" stroke="#7a66d6" stroke-width="7.5"/>
+    <path d="M32 57V44" stroke="#e2696f" stroke-width="9"/>
+  </g>
+</svg>

@@ -1,10 +1,15 @@
-# ArteryTrace-3D
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo-light.svg" alt="ArteryTrace-3D" height="72">
+  </picture>
+</h1>
 
 **ArteryTrace-3D turns a 3D CT or MR angiogram into a color-coded map of the brain's vessels.** It labels the 56 vessel classes of the TopBrain 2026 TB56 track: 36 arteries, 12 vein classes (CTA only) and 8 external carotid classes (MRA only). A browser viewer shows the map in 3D or on top of the original scan. This is an independent research project and is not for clinical use.
 
-![3D vessel map of an MR angiogram, labeled by the submitted container](docs/images/tb56-container.webp)
+![The viewer with a 3D map of the arteries and veins in a CT angiogram, labeled by the submitted container](docs/images/viewer.webp)
 
-*The submitted container's vessel map for one public MR angiogram (`topcow_mr_014`). Each color is a vessel class. UZH's artery models were trained on the same public dataset. The image comes from the [TopBrain data release](https://doi.org/10.5281/zenodo.21972006) by the TopBrain Challenge Organizers and follows the dataset's non-commercial terms, not this repository's MIT license.*
+*The viewer with the submitted container's vessel map for one public CT angiogram (`topcow_ct_004`). Each color is a vessel class. UZH's artery models were trained on the same public dataset. The image comes from the [TopBrain data release](https://doi.org/10.5281/zenodo.21972006) by the TopBrain Challenge Organizers and follows the dataset's non-commercial terms, not this repository's MIT license.*
 
 ## How it works
 
