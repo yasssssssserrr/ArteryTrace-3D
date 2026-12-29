@@ -26,7 +26,7 @@ This phase is a technical check, not a test on new patients. Its scans come from
 
 ## Final test
 
-FinalTest-Stenosis-Det was still closed on 29 December 2026. The version that passed validation will be submitted when it opens, although it does worse than the simple answer on predicted masks of unseen patients.
+The container and model that passed validation were submitted to FinalTest-Stenosis-Det on 29 December 2026. The result is pending. This version does worse than the simple answer on predicted masks of unseen patients.
 
 Training the other four folds would give such masks for all 50 scans instead of 10, so the grading model could learn from real segmentation errors. That was not done. It would take about 50 hours on the RTX 5060 Ti used here: Fold 0 took 12.6 hours, of which 10.5 were training.
 

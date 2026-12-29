@@ -2,7 +2,7 @@
 
 TB56 has 36 arteries (labels 1–36), veins (37–48, CTA only) and external carotid vessels (49–56, MRA only). The [submission container](../submission/topbrain-tb56/README.md) takes the arteries from the unmodified [UZH TA36 ensemble](https://zenodo.org/records/21959166) and the new vessels from this project's model, which was fine-tuned from UZH's ResEnc M weights.
 
-**None of these scores measure performance on unseen patients.** UZH trained its models on the same TopBrain release, so the artery scores are inflated in both tables. Only the veins and external carotids of the five held-out patients were new to our model's training labels. The cleanup rule was also chosen on those patients.
+**Only the [final test](#final-test) measures performance on hidden scans.** UZH trained its models on the same TopBrain release, so the artery scores are inflated in the local and validation tables. Only the veins and external carotids of the five held-out patients were new to our model's training labels. The cleanup rule was also chosen on those patients.
 
 ## Local Fold 0
 
@@ -38,4 +38,21 @@ This phase is a technical check. Its six scans come from the public training set
 
 ## Final test
 
-The same container and model were submitted to FinalTest-TB56-Seg on 28 December 2026. The evaluation succeeded, but on 29 December 2026 the organizers were still reviewing it and no score was visible.
+The same container and model were submitted to FinalTest-TB56-Seg on 28 December 2026. The organizers published the [result](https://topbrain2026.grand-challenge.org/evaluation/45281eb0-dcc0-439b-b22c-7cce45bb3444/) on 29 December 2026.
+
+| Metric | Mean ± SD |
+|---|---:|
+| Dice ↑ | 0.811 ± 0.040 |
+| clDice ↑ | 0.864 ± 0.040 |
+| Component error ↓ | 0.593 ± 0.133 |
+| HD95 (mm) ↓ | 15.902 ± 10.402 |
+| Invalid neighbors ↓ | 0.011 ± 0.028 |
+| Side-road vessel F1 ↑ | 0.853 ± 0.165 |
+| Foreground contamination ratio ↓ | 0.020 ± 0.013 |
+| Foreground contamination sources ↓ | 0.301 ± 0.103 |
+| Undersegmentation ratio ↓ | 0.103 ± 0.041 |
+| Undersegmented classes ↓ | 0.381 ± 0.120 |
+| Background contamination voxels ↓ | 1554 ± 1668 |
+| Background contamination sources ↓ | 8.250 ± 2.725 |
+
+On 29 December 2026 this was the only entry on the leaderboard, so there is no comparison with other teams yet. The phase closes on 31 December 2026.

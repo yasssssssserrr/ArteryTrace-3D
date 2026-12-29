@@ -29,16 +29,17 @@ The arteries come from the organizers' [published UZH models](https://zenodo.org
 
 ## Results
 
-| Local Fold 0, 10 scans | Dice | clDice | Side-road F1 |
+| TB56 segmentation | Dice | clDice | Side-road F1 |
 |---|---:|---:|---:|
-| Submitted container | 0.887 | 0.948 | 0.967 |
-| Our 56-class model alone | 0.767 | 0.849 | 0.873 |
+| **Submitted container, final test on hidden scans** | **0.811** | **0.864** | **0.853** |
+| Submitted container, local Fold 0 (10 scans) | 0.887 | 0.948 | 0.967 |
+| Our 56-class model alone, local Fold 0 (10 scans) | 0.767 | 0.849 | 0.873 |
 
-**These scores do not measure performance on new patients**, because UZH trained its models on the same public scans. The container passed Grand Challenge's validation phase on 27 December 2026 and was submitted to the final test on 28 December 2026. See [TB56 results](docs/tb56-results.md) for all metrics and limits.
+**Only the final test measures performance on hidden scans.** The local scores are inflated, because UZH trained its models on the same public scans. See [TB56 results](docs/tb56-results.md) for all metrics and limits.
 
 ## Stenosis detection
 
-A second container, for the TopBrain stenosis track, measures the labeled vessels and grades 24 of them as normal, narrowed, blocked or missing. With expert masks of patients the grading model had not seen, it scores clearly better than only reporting missing vessels. On the 10 scans tested with predicted masks, which is what the container works with, it does not. The container passed Grand Challenge's validation phase on 28 December 2026 and will be submitted to the final test when it opens. See [stenosis results](docs/stenosis-results.md) and the [container guide](submission/topbrain-stenosis/README.md).
+A second container, for the TopBrain stenosis track, measures the labeled vessels and grades 24 of them as normal, narrowed, blocked or missing. With expert masks of patients the grading model had not seen, it scores clearly better than only reporting missing vessels. On the 10 scans tested with predicted masks, which is what the container works with, it does not. The container passed Grand Challenge's validation phase on 28 December 2026 and was submitted to the final test on 29 December 2026. See [stenosis results](docs/stenosis-results.md) and the [container guide](submission/topbrain-stenosis/README.md).
 
 ## Set up
 
