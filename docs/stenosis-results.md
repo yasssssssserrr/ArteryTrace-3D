@@ -26,9 +26,16 @@ This phase is a technical check, not a test on new patients. Its scans come from
 
 ## Final test
 
-The container and model that passed validation were submitted to FinalTest-Stenosis-Det on 29 December 2026. The result is pending. This version does worse than the simple answer on predicted masks of unseen patients.
+The container and model that passed validation were submitted to [FinalTest-Stenosis-Det](https://topbrain2026.grand-challenge.org/evaluation/44107433-eb37-4097-8bd3-0e23cb955036/) on 29 December 2026. The run succeeded.
 
-Training the other four folds would give such masks for all 50 scans instead of 10, so the grading model could learn from real segmentation errors. That was not done. It would take about 50 hours on the RTX 5060 Ti used here: Fold 0 took 12.6 hours, of which 10.5 were training.
+| Metric | Score |
+|---|---:|
+| Balanced accuracy ↑ | 0.693 |
+| Balanced mean absolute grade error ↓ | 0.719 |
+
+This is below both the validation phase and the local tests on predicted masks. Those tests covered only 10 scans from five patients. Grand Challenge gives no scores per vessel, so the cause is not known. On 29 December, this was the only entry on the leaderboard, so its position says nothing yet.
+
+Training the other four folds would give predicted masks of unseen patients for all 50 scans instead of 10, so the grading model could learn from real segmentation errors. That was not done. It would take about 50 hours on the RTX 5060 Ti used here: Fold 0 took 12.6 hours, of which 10.5 were training.
 
 ## What this does and does not show
 
