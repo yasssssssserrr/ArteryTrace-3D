@@ -22,7 +22,13 @@ The container was submitted to [Validation-Stenosis-Det](https://topbrain2026.gr
 | Balanced accuracy ↑ | 0.958 |
 | Balanced mean absolute grade error ↓ | 0.105 |
 
-This phase is a technical check, not a test on new patients. Its scans come from the public training set, which both the grading model and the UZH artery models were trained on. The table above is the better guide. The container has not been submitted to the final test, which was closed for this track on 28 December 2026.
+This phase is a technical check, not a test on new patients. Its scans come from the public training set, which both the grading model and the UZH artery models were trained on. The table above is the better guide.
+
+## Final test
+
+FinalTest-Stenosis-Det was still closed on 29 December 2026. The version that passed validation will be submitted when it opens, although it does worse than the simple answer on predicted masks of unseen patients.
+
+Training the other four folds would give such masks for all 50 scans instead of 10, so the grading model could learn from real segmentation errors. That was not done. It would take about 50 hours on the RTX 5060 Ti used here: Fold 0 took 12.6 hours, of which 10.5 were training.
 
 ## What this does and does not show
 

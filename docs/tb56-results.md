@@ -38,4 +38,4 @@ This phase is a technical check. Its six scans come from the public training set
 
 ## Final test
 
-The same container and model were submitted to FinalTest-TB56-Seg on 28 December 2026. The result is pending.
+The same container and model were submitted to FinalTest-TB56-Seg on 28 December 2026. The evaluation succeeded, but on 29 December 2026 the organizers were still reviewing it and no score was visible.

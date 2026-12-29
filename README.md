@@ -38,7 +38,7 @@ The arteries come from the organizers' [published UZH models](https://zenodo.org
 
 ## Stenosis detection
 
-A second container, for the TopBrain stenosis track, measures the labeled vessels and grades 24 of them as normal, narrowed, blocked or missing. With expert masks of patients the grading model had not seen, it scores clearly better than only reporting missing vessels. On the 10 scans tested with predicted masks, which is what the container works with, it does not. The container passed Grand Challenge's validation phase on 28 December 2026. See [stenosis results](docs/stenosis-results.md) and the [container guide](submission/topbrain-stenosis/README.md).
+A second container, for the TopBrain stenosis track, measures the labeled vessels and grades 24 of them as normal, narrowed, blocked or missing. With expert masks of patients the grading model had not seen, it scores clearly better than only reporting missing vessels. On the 10 scans tested with predicted masks, which is what the container works with, it does not. The container passed Grand Challenge's validation phase on 28 December 2026 and will be submitted to the final test when it opens. See [stenosis results](docs/stenosis-results.md) and the [container guide](submission/topbrain-stenosis/README.md).
 
 ## Set up
 
@@ -76,7 +76,7 @@ python -u scripts/resenc_m.py --trainer nnUNetTrainer_250epochs_SideSwap --pretr
 
 `prepare` checks every scan and label and writes the patient split to `data/fold0-tb56`: 20 patients for training and five for validation, with both scans of a patient always on the same side.
 
-The launcher trains, predicts the validation scans and scores them with the official evaluator. The run is stored in `runs/resenc-m-tb56-lps-fold0`. Repeat the same command to resume it, or pass `--run-name` to start another experiment in its own folder.
+The launcher trains, predicts the validation scans and scores them with the official evaluator. The run is stored in `runs/resenc-m-tb56-lps-fold0`. Repeat the same command to resume it, or pass `--run-name` to start another experiment in its own folder. On an RTX 5060 Ti with 16 GB, the whole run took 12.6 hours, of which 10.5 were training.
 
 - Scans are read with `SimpleITKIO`, which keeps the native LPS orientation the UZH weights were trained on. Weights trained with a different reader are rejected.
 - The output layers for the 36 arteries and background are kept from the UZH weights, so only the 20 new classes start untrained.
