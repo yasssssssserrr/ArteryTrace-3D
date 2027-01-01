@@ -33,7 +33,9 @@ The container and model that passed validation were submitted to [FinalTest-Sten
 | Balanced accuracy ↑ | 0.693 |
 | Balanced mean absolute grade error ↓ | 0.719 |
 
-This is below both the validation phase and the local tests on predicted masks. Those tests covered only 10 scans from five patients. Grand Challenge gives no scores per vessel, so the cause is not known. On 29 December, this was the only entry on the leaderboard, so its position says nothing yet.
+This is below both the validation phase and the local tests on predicted masks. Those tests covered only 10 scans from five patients. Grand Challenge gives no scores per vessel, so the cause is not known.
+
+**The entry ranked 7th of 15** on the [final leaderboard](https://topbrain2026.grand-challenge.org/evaluation/finaltest-stenosis-det/leaderboard/), read on 1 January 2027 after the phase closed. It was 5th in accuracy and 8th in grade error. The 1st-ranked entry scored 0.726 and 0.668.
 
 Training the other four folds would give predicted masks of unseen patients for all 50 scans instead of 10, so the grading model could learn from real segmentation errors. That was not done. It would take about 50 hours on the RTX 5060 Ti used here: Fold 0 took 12.6 hours, of which 10.5 were training.
 

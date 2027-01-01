@@ -55,4 +55,15 @@ The same container and model were submitted to FinalTest-TB56-Seg on 28 December
 | Background contamination voxels ↓ | 1554 ± 1668 |
 | Background contamination sources ↓ | 8.250 ± 2.725 |
 
-On 29 December 2026 this was the only entry on the leaderboard, so there is no comparison with other teams yet. The phase closes on 31 December 2026.
+**The entry ranked 13th of 23** on the [final leaderboard](https://topbrain2026.grand-challenge.org/evaluation/finaltest-tb56-seg/leaderboard/), read on 1 January 2027 after the phase closed. The ranking is the mean position over the metrics, 12.6 for this entry.
+
+| Metric | This entry | Position | 1st-ranked entry |
+|---|---:|---:|---:|
+| Dice ↑ | 0.811 | 8 | 0.824 |
+| clDice ↑ | 0.864 | 9 | 0.875 |
+| Side-road vessel F1 ↑ | 0.853 | 11 | 0.876 |
+| HD95 (mm) ↓ | 15.902 | 12 | 14.992 |
+| Component error ↓ | 0.593 | 19 | 0.211 |
+| Invalid neighbors ↓ | 0.011 | 19 | 0.000 |
+
+The overlap scores are close to the best ones. The weakest positions are for separate stray pieces and for vessels that touch the wrong neighbor.

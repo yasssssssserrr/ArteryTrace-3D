@@ -35,11 +35,11 @@ The arteries come from the organizers' [published UZH models](https://zenodo.org
 | Submitted container, local Fold 0 (10 scans) | 0.887 | 0.948 | 0.967 |
 | Our 56-class model alone, local Fold 0 (10 scans) | 0.767 | 0.849 | 0.873 |
 
-**Only the final test measures performance on hidden scans.** The local scores are inflated, because UZH trained its models on the same public scans. See [TB56 results](docs/tb56-results.md) for all metrics and limits.
+**Only the final test measures performance on hidden scans.** The container ranked 13th of 23 there. The local scores are inflated, because UZH trained its models on the same public scans. See [TB56 results](docs/tb56-results.md) for all metrics and limits.
 
 ## Stenosis detection
 
-A second container, for the TopBrain stenosis track, measures the labeled vessels and grades 24 of them as normal, narrowed, blocked or missing. With expert masks of patients the grading model had not seen, it scores clearly better than only reporting missing vessels. On the 10 scans tested with predicted masks, which is what the container works with, it does not. The container passed Grand Challenge's validation phase on 28 December 2026 and scored 0.693 balanced accuracy and 0.719 grade error in the final test on 29 December 2026. See [stenosis results](docs/stenosis-results.md) and the [container guide](submission/topbrain-stenosis/README.md).
+A second container, for the TopBrain stenosis track, measures the labeled vessels and grades 24 of them as normal, narrowed, blocked or missing. With expert masks of patients the grading model had not seen, it scores clearly better than only reporting missing vessels. On the 10 scans tested with predicted masks, which is what the container works with, it does not. The container passed Grand Challenge's validation phase on 28 December 2026 and scored 0.693 balanced accuracy and 0.719 grade error in the final test, where it ranked 7th of 15. See [stenosis results](docs/stenosis-results.md) and the [container guide](submission/topbrain-stenosis/README.md).
 
 ## Set up
 
