@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -28,16 +30,13 @@ def default_output_path(input_path: Path) -> Path:
     return input_path.with_name(f"{input_path.stem}_vessels{ext}")
 
 
-def find_tool(name: str) -> str:
-    on_path = shutil.which(name)
-    if on_path:
-        return on_path
-    local = ROOT / ".venv-nnunet" / ("Scripts" if os.name == "nt" else "bin") / name
-    if os.name == "nt":
-        local = local.with_name(f"{name}.exe")
+def nnunet_python() -> str:
+    if importlib.util.find_spec("nnunetv2"):
+        return sys.executable
+    local = ROOT / ".venv-nnunet" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if local.is_file():
         return str(local)
-    raise FileNotFoundError(f"{name} not found on PATH or in .venv-nnunet. Install nnunetv2==2.8.1 (see README.md).")
+    raise FileNotFoundError("nnU-Net not found here or in .venv-nnunet. Install nnunetv2==2.8.1 (see README.md).")
 
 
 def select_device(requested: str) -> str:
@@ -79,7 +78,7 @@ def infer_scan(
         raise ValueError(f"Expected a 3D scan, got {img.GetDimension()}D image: {input_path}")
 
     require_model(model_dir)
-    predict_cmd = find_tool("nnUNetv2_predict_from_modelfolder")
+    python = nnunet_python()
     resolved_device = select_device(device)
     target = output_path or default_output_path(input_path)
 
@@ -89,34 +88,25 @@ def infer_scan(
 
     with tempfile.TemporaryDirectory(prefix="arterytrace-") as tmp:
         work = Path(tmp)
-        in_dir = work / "input"
-        out_dir = work / "output"
-        in_dir.mkdir()
-        out_dir.mkdir()
-
-        staged = in_dir / "case_0000.nii.gz"
+        staged = work / "case_0000.nii.gz"
+        pred_path = work / "case.nii.gz"
         if orientation == "LPS" and input_path.name.lower().endswith(".nii.gz"):
             shutil.copy2(input_path, staged)
         else:
             sitk.WriteImage(lps, str(staged))
 
         command = [
-            predict_cmd,
-            "-i", str(in_dir),
-            "-o", str(out_dir),
+            python, str(Path(__file__).with_name("nnunet_predict.py")),
+            "-i", str(staged),
+            "-o", str(pred_path.with_name("case")),
             "-m", str(model_dir),
-            "-f", "0",
             "-chk", CHECKPOINT,
-            "--disable_tta",
-            "-npp", "1",
-            "-nps", "1",
             "-device", resolved_device,
         ]
         # Checkpoints from the project's own trainers name a class that nnU-Net has to find.
         os.environ.setdefault("nnUNet_extTrainer", str(Path(__file__).parent / "nnunet_trainers"))
         subprocess.run(command, check=True)
 
-        pred_path = out_dir / "case.nii.gz"
         if not pred_path.is_file():
             raise RuntimeError(f"nnU-Net did not write {pred_path}")
 

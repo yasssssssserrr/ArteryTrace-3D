@@ -32,16 +32,14 @@ def test_infer_scan_preserves_geometry_and_validates_labels(tmp_path, monkeypatc
 
     def fake_run(command, check):
         assert check is True
-        in_dir = Path(command[command.index("-i") + 1])
-        out_dir = Path(command[command.index("-o") + 1])
-        staged = sitk.ReadImage(str(in_dir / "case_0000.nii.gz"))
+        staged = sitk.ReadImage(command[command.index("-i") + 1])
         pred_arr = np.zeros(sitk.GetArrayFromImage(staged).shape, dtype=np.uint8)
         pred_arr[1, 2, 3] = 12
         pred = sitk.GetImageFromArray(pred_arr)
         pred.CopyInformation(staged)
-        sitk.WriteImage(pred, str(out_dir / "case.nii.gz"))
+        sitk.WriteImage(pred, command[command.index("-o") + 1] + ".nii.gz")
 
-    monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
+    monkeypatch.setattr(infer_scan, "nnunet_python", lambda: "python")
     monkeypatch.setattr(infer_scan.subprocess, "run", fake_run)
 
     out_path = infer_scan.infer_scan(scan_path, model_dir, "ct", device="cpu")
@@ -67,11 +65,10 @@ def test_infer_scan_rejects_bad_dimension_and_invalid_label(tmp_path, monkeypatc
     sitk.WriteImage(sitk.GetImageFromArray(np.zeros((4, 4, 4), dtype=np.int16)), str(img_3d))
 
     def bad_label_run(command, check):
-        out_dir = Path(command[command.index("-o") + 1])
         bad = np.full((4, 4, 4), 57, dtype=np.uint8)
-        sitk.WriteImage(sitk.GetImageFromArray(bad), str(out_dir / "case.nii.gz"))
+        sitk.WriteImage(sitk.GetImageFromArray(bad), command[command.index("-o") + 1] + ".nii.gz")
 
-    monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
+    monkeypatch.setattr(infer_scan, "nnunet_python", lambda: "python")
     monkeypatch.setattr(infer_scan.subprocess, "run", bad_label_run)
     with pytest.raises(RuntimeError, match="0..56"):
         infer_scan.infer_scan(img_3d, model_dir, "ct", device="cpu")
@@ -87,12 +84,11 @@ def test_infer_scan_predicts_in_lps_and_restores_input_orientation(tmp_path, mon
     sitk.WriteImage(img, str(scan_path))
 
     def fake_run(command, check):
-        staged = sitk.ReadImage(str(Path(command[command.index("-i") + 1]) / "case_0000.nii.gz"))
+        staged = sitk.ReadImage(command[command.index("-i") + 1])
         assert staged.GetDirection() == (1, 0, 0, 0, 1, 0, 0, 0, 1)
-        out_dir = Path(command[command.index("-o") + 1])
-        sitk.WriteImage(sitk.Cast(staged == 7, sitk.sitkUInt8), str(out_dir / "case.nii.gz"))
+        sitk.WriteImage(sitk.Cast(staged == 7, sitk.sitkUInt8), command[command.index("-o") + 1] + ".nii.gz")
 
-    monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
+    monkeypatch.setattr(infer_scan, "nnunet_python", lambda: "python")
     monkeypatch.setattr(infer_scan.subprocess, "run", fake_run)
     saved = sitk.ReadImage(str(infer_scan.infer_scan(scan_path, model_dir, "ct", device="cpu")))
     assert saved.GetDirection() == img.GetDirection()
@@ -107,10 +103,9 @@ def test_uses_final_checkpoint_and_drops_classes_absent_from_the_modality(tmp_pa
     def fake_run(command, check):
         assert command[command.index("-chk") + 1] == "checkpoint_final.pth"
         labels = np.array([[[36, 37, 48, 49]]], dtype=np.uint8)
-        out_dir = Path(command[command.index("-o") + 1])
-        sitk.WriteImage(sitk.GetImageFromArray(labels), str(out_dir / "case.nii.gz"))
+        sitk.WriteImage(sitk.GetImageFromArray(labels), command[command.index("-o") + 1] + ".nii.gz")
 
-    monkeypatch.setattr(infer_scan, "find_tool", lambda name: name)
+    monkeypatch.setattr(infer_scan, "nnunet_python", lambda: "python")
     monkeypatch.setattr(infer_scan.subprocess, "run", fake_run)
     for modality, expected in [("mr", [36, 0, 0, 49]), ("ct", [36, 37, 48, 0])]:
         out = infer_scan.infer_scan(scan_path, model_dir, modality, device="cpu")
