@@ -91,7 +91,9 @@ Predict one scan with the trained model:
 python scripts/infer_scan.py scan.nii.gz --modality ct --model-dir runs/resenc-m-tb56-lps-fold0/results/Dataset056_TB56Fold0/nnUNetTrainer_250epochs_SideSwap__nnUNetResEncUNetMPlans__3d_fullres
 ```
 
-The [published model folder](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-tb56) works as `--model-dir` too. `--modality` (`ct` or `mr`) removes the classes that are never labeled in that scan type. To score a folder of validation masks, use `arterytrace evaluate --predictions <folder> --output <folder>`.
+The [published model folder](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-tb56) works as `--model-dir` too. An MRA scan of 475 × 570 × 149 voxels used about 31 GB of memory at its peak on Windows, counting RAM and page file together. Larger scans need more.
+
+`--modality` (`ct` or `mr`) removes the classes that are never labeled in that scan type. To score a folder of validation masks, use `arterytrace evaluate --predictions <folder> --output <folder>`.
 
 ## Build the container and use the viewer
 
