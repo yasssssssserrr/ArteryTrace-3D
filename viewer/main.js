@@ -114,14 +114,14 @@ async function load() {
 
   const is3D = view === 'render';
   const labels = {
-    url: `/api/${source.value}/${entry.id}.nii.gz`,
+    url: `api/${source.value}/${entry.id}.nii.gz`,
     colormap: 'random',
     cal_min: 0,
     cal_max: 56,
     opacity: is3D ? 1 : Number(opacity.value) / 100,
   };
   const volumes = is3D ? [labels] : [
-    { url: `/api/image/${entry.id}.nii.gz`, colormap: 'gray' },
+    { url: `api/image/${entry.id}.nii.gz`, colormap: 'gray' },
     labels,
   ];
 
@@ -189,7 +189,7 @@ reset.addEventListener('click', () => {
 
 try {
   await nv.attachTo('gl');
-  const response = await fetch('/api/cases', { cache: 'no-store' });
+  const response = await fetch('api/cases.json', { cache: 'no-store' });
   if (!response.ok) throw new Error('Could not read the Fold 0 manifest. Run arterytrace prepare first.');
   cases = await response.json();
   if (!cases.length) throw new Error('The Fold 0 manifest contains no scans.');

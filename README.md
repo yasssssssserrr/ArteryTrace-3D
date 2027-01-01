@@ -11,6 +11,8 @@
 
 *The viewer with the submitted container's vessel map for one public CT angiogram (`topcow_ct_004`). Each color is a vessel class. UZH's artery models were trained on the same public dataset. The image comes from the [TopBrain data release](https://doi.org/10.5281/zenodo.21972006) by the TopBrain Challenge Organizers and follows the dataset's non-commercial terms, not this repository's MIT license.*
 
+**[Open the viewer demo](https://yasssssssserrr.github.io/ArteryTrace-3D/)** · **[Download the 56-class model](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-tb56)**
+
 ## How it works
 
 ```mermaid
@@ -103,15 +105,24 @@ npm.cmd install
 npm.cmd run dev
 ```
 
+The [online demo](https://yasssssssserrr.github.io/ArteryTrace-3D/) is the same viewer with four scans of two held-out patients, reduced to 8-bit gray values. To rebuild it from the repository root:
+
+```powershell
+npm.cmd --prefix viewer run build
+.venv\Scripts\python.exe scripts\export_viewer_demo.py viewer\dist
+```
+
+The built folder is published from the `gh-pages` branch. Its scans and reference labels follow the dataset's terms, not this repository's MIT license.
+
 ## Repository map
 
 | Path | Contents |
 |---|---|
 | `src/arterytrace/` | Data checks, patient split, official scoring and stenosis grading |
-| `scripts/` | nnU-Net ResEnc M training, single-scan prediction and stenosis model |
+| `scripts/` | nnU-Net ResEnc M training, single-scan prediction, stenosis model and viewer demo export |
 | `submission/topbrain-tb56/` | Grand Challenge container for vessel segmentation |
 | `submission/topbrain-stenosis/` | Grand Challenge container for stenosis detection |
-| `viewer/` | Local browser viewer for scans and vessel labels |
+| `viewer/` | Browser viewer for scans and vessel labels |
 | `docs/` | Results |
 | `tests/` | Tests for the split, training launcher, prediction, containers and scoring |
 

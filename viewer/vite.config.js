@@ -17,6 +17,9 @@ async function predictionFile(kind, id) {
 }
 
 export default defineConfig({
+  // Relative paths, because GitHub Pages serves the site from a subfolder.
+  base: './',
+  build: { target: 'es2022' },
   plugins: [{
     name: 'local-topbrain-data',
     configureServer(server) {
@@ -25,7 +28,7 @@ export default defineConfig({
         if (!url.pathname.startsWith('/api/')) return next();
         try {
           const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
-          if (url.pathname === '/api/cases') {
+          if (url.pathname === '/api/cases.json') {
             const cases = await Promise.all(manifest.cases.map(async c => {
               const availability = await Promise.all(Object.keys(runs).map(async kind => [
                 kind, c.split === 'validation' && Boolean(await predictionFile(kind, c.id)),
