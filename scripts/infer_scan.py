@@ -19,6 +19,7 @@ from arterytrace.geometry import NUM_CLASSES, mask_absent_vessels
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKPOINT = "checkpoint_final.pth"
+MASK_ENDINGS = (".nii.gz", ".nii", ".mha", ".mhd", ".nrrd", ".nhdr", ".hdr", ".img")
 MODEL_FILES = ("dataset.json", "plans.json", f"fold_0/{CHECKPOINT}")
 
 
@@ -73,6 +74,13 @@ def infer_scan(
     if not input_path.is_file():
         raise FileNotFoundError(f"Input scan not found: {input_path}")
 
+    # Checked first, because prediction takes minutes.
+    target = output_path or default_output_path(input_path)
+    if not target.name.lower().endswith(MASK_ENDINGS):
+        raise ValueError(f"Cannot write a mask to {target}. Use one of these endings: {', '.join(MASK_ENDINGS)}")
+    if target.exists() and target.samefile(input_path):
+        raise ValueError(f"The output would replace the input scan: {input_path}")
+
     img = sitk.ReadImage(str(input_path))
     if img.GetDimension() != 3:
         raise ValueError(f"Expected a 3D scan, got {img.GetDimension()}D image: {input_path}")
@@ -80,7 +88,6 @@ def infer_scan(
     require_model(model_dir)
     python = nnunet_python()
     resolved_device = select_device(device)
-    target = output_path or default_output_path(input_path)
 
     # The models learned from LPS scans, and SimpleITKIO does not reorient its input.
     orientation = sitk.DICOMOrientImageFilter.GetOrientationFromDirectionCosines(img.GetDirection())

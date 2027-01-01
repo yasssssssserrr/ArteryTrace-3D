@@ -6,7 +6,9 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "submission/topbrain-tb56"))
+ROOT = Path(__file__).resolve().parents[1]
+# The nnU-Net environment has no installed arterytrace package.
+sys.path[:0] = [str(ROOT / "submission/topbrain-tb56"), str(ROOT / "src")]
 import fusion
 
 

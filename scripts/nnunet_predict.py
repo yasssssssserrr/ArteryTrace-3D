@@ -1,9 +1,15 @@
 """Predict one prepared scan inside the nnU-Net environment. Started by infer_scan.py."""
 
 import argparse
+import sys
+from pathlib import Path
 
+import numpy as np
 import torch
 from nnunetv2.inference.predict_from_raw_data import nnUNetPredictor
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "submission/topbrain-tb56"))
+from fusion import most_likely
 
 
 def main() -> None:
@@ -19,8 +25,16 @@ def main() -> None:
     predictor = nnUNetPredictor(use_mirroring=False, device=device,
                                 perform_everything_on_device=device.type == "cuda")
     predictor.initialize_from_trained_model_folder(args.m, (0,), args.chk)
-    # nnU-Net's own command sends the 57-class scores to a second process, which fails on Windows above 2 GB.
-    predictor.predict_from_files_sequential([[args.i]], [args.o])
+    plans, configuration = predictor.plans_manager, predictor.configuration_manager
+    data, _, properties = configuration.preprocessor_class(verbose=False).run_case(
+        [args.i], None, plans, configuration, predictor.dataset_json)
+    logits = predictor.predict_logits_from_preprocessed_data(torch.from_numpy(np.asarray(data)))
+    # nnU-Net's own export enlarges all 57 class scores at once, which needs over 30 GB for a typical MRA scan.
+    labels = np.zeros(properties["shape_before_cropping"], dtype=np.uint8)
+    box = tuple(slice(start, stop) for start, stop in properties["bbox_used_for_cropping"])
+    labels[box] = most_likely(logits, properties["shape_after_cropping_and_before_resampling"])
+    plans.image_reader_writer_class().write_seg(
+        labels.transpose(plans.transpose_backward), f"{args.o}.nii.gz", properties)
 
 
 if __name__ == "__main__":

@@ -20,8 +20,6 @@ from arterytrace.geometry import ABSENT_VESSELS
 from fusion import fuse, merge, most_likely
 from uzh_primus import build_primus
 
-do_you_use_pytorch_cuda = True
-
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/opt/ml/model")) / "arterytrace-tb56"
 ARTERY_MODELS = ("uzh-resencm", "uzh-plainconv", "uzh-primus")
 EXTENDED_MODEL = "tb56"

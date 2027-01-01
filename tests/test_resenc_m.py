@@ -86,6 +86,24 @@ def test_new_run_starts_from_the_pretrained_weights(tmp_path, monkeypatch):
     assert train_calls == [(resenc_m.TRAINER, ("-pretrained_weights", str(ckpt)))]
 
 
+def test_finished_run_reopens_without_its_prepared_scans(tmp_path, monkeypatch):
+    for folder in ("evaluation", "predictions", f"raw/{resenc_m.DATASET}"):
+        (tmp_path / folder).mkdir(parents=True)
+    (tmp_path / f"raw/{resenc_m.DATASET}/dataset.json").write_text("{}")
+    (tmp_path / "evaluation/metrics.json").write_text("{}")
+    (tmp_path / "evaluation/summary.json").write_text(json.dumps({
+        "manifest_sha256": "hash", "evaluator_revision": resenc_m.EVALUATOR_REVISION, "pooled": {"cases": 2}}))
+    for modality in ("ct", "mr"):
+        (tmp_path / f"predictions/topcow_{modality}_004.nii.gz").touch()
+    resenc_m.write_json(tmp_path / "experiment.json", {"trainer": resenc_m.TRAINER, "pretrained_weights": None})
+    monkeypatch.setattr(resenc_m, "RUN", tmp_path)
+    monkeypatch.setattr(resenc_m, "load_manifest", lambda cache: (paired_manifest(tmp_path), "hash"))
+    monkeypatch.setattr(resenc_m, "train_fold", lambda *args: pytest.fail("Training started"))
+    monkeypatch.setattr(resenc_m.os, "environ", dict(resenc_m.os.environ))
+    monkeypatch.setattr("sys.argv", ["resenc_m.py"])
+    resenc_m.main()
+
+
 def test_pretrained_weights_must_share_the_scan_orientation(tmp_path):
     weights = tmp_path / "model/fold_4/checkpoint_final.pth"
     weights.parent.mkdir(parents=True)

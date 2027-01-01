@@ -116,3 +116,14 @@ def test_incomplete_model_folder_names_the_missing_files(tmp_path):
     (tmp_path / "plans.json").write_text("{}", encoding="utf-8")
     with pytest.raises(FileNotFoundError, match="dataset.json, fold_0/checkpoint_final.pth"):
         infer_scan.require_model(tmp_path)
+
+
+@pytest.mark.parametrize("name, message", [("scan.nii.gz", "replace the input"), ("mask", "endings")])
+def test_rejects_an_unusable_output_path_before_predicting(tmp_path, monkeypatch, name, message):
+    scan_path = tmp_path / "scan.nii.gz"
+    sitk.WriteImage(sitk.GetImageFromArray(np.zeros((4, 4, 4), dtype=np.int16)), str(scan_path))
+    before = scan_path.read_bytes()
+    monkeypatch.setattr(infer_scan.subprocess, "run", lambda *args, **kwargs: pytest.fail("Prediction started"))
+    with pytest.raises(ValueError, match=message):
+        infer_scan.infer_scan(scan_path, _make_fake_model(tmp_path), "ct", tmp_path / name, "cpu")
+    assert scan_path.read_bytes() == before

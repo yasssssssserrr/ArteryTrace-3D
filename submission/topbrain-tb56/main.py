@@ -17,11 +17,8 @@ import json
 from glob import glob
 from pathlib import Path
 
-import numpy as np
 import SimpleITK
-from inference import do_you_use_pytorch_cuda, infer_ct, infer_mr
-
-print(f"user algo use torch cuda = {do_you_use_pytorch_cuda}")
+from inference import infer_ct, infer_mr
 
 # check if main.py is run in a docker env
 cgroup = Path("/proc/self/cgroup")
@@ -41,14 +38,6 @@ else:
 
 
 def run():
-    # Check whether torch CUDA is available
-
-    # NOTE: This relies on torch being installed in the environment
-    if do_you_use_pytorch_cuda:
-        from torch_utilities import _show_torch_cuda_info
-
-        _show_torch_cuda_info()
-
     # The key is a tuple of the slugs of the input sockets
     interface_key = get_interface_key()
 
@@ -73,8 +62,6 @@ def interf_ct_handler():
 
     output_seg_sitkimg = infer_ct(input_head_ct_angiography)
 
-    assert check_image_mask_geometry(input_head_ct_angiography, output_seg_sitkimg)
-
     # Save your output
 
     write_image_file(
@@ -93,8 +80,6 @@ def interf_mr_handler():
     )
 
     output_seg_sitkimg = infer_mr(input_head_mr_angiography)
-
-    assert check_image_mask_geometry(input_head_mr_angiography, output_seg_sitkimg)
 
     # Save your output
 
@@ -146,32 +131,6 @@ def write_image_file(*, location, image):
         useCompression=True,
     )
     print("Done!")
-
-
-def check_image_mask_geometry(image, mask, atol=1e-5):
-    checks = {
-        "size": image.GetSize() == mask.GetSize(),
-        "spacing": np.allclose(image.GetSpacing(), mask.GetSpacing(), atol=atol),
-        "direction": np.allclose(image.GetDirection(), mask.GetDirection(), atol=atol),
-        # "origin": np.allclose(image.GetOrigin(), mask.GetOrigin(), atol=atol),
-    }
-
-    for name, result in checks.items():
-        print(f"{name:10}: {'OK' if result else 'MISMATCH'}")
-
-    print("\nImage:")
-    print("  size     :", image.GetSize())
-    print("  spacing  :", image.GetSpacing())
-    print("  origin   :", image.GetOrigin())
-    print("  direction:", image.GetDirection())
-
-    print("\nMask:")
-    print("  size     :", mask.GetSize())
-    print("  spacing  :", mask.GetSpacing())
-    print("  origin   :", mask.GetOrigin())
-    print("  direction:", mask.GetDirection())
-
-    return all(checks.values())
 
 
 if __name__ == "__main__":

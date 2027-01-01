@@ -63,7 +63,14 @@ nnU-Net uses a second environment, so its dependencies do not change the evaluat
 ```powershell
 uv venv --python 3.10 .venv-nnunet
 uv pip install --python .venv-nnunet/Scripts/python.exe --index-url https://download.pytorch.org/whl/cu128 "torch==2.8.0"
-uv pip install --python .venv-nnunet/Scripts/python.exe nnunetv2==2.8.1 "torch==2.8.0+cu128"
+uv pip install --python .venv-nnunet/Scripts/python.exe nnunetv2==2.8.1 "torch==2.8.0+cu128" pytest==8.4.2
+```
+
+Run the tests in both environments. The container tests need nnU-Net, so the main environment skips one of them:
+
+```powershell
+python -m pytest
+.venv-nnunet/Scripts/python.exe -m pytest tests/test_tb56_submission.py
 ```
 
 Download the TB56 data release linked from the [challenge website](https://topbrain2026.grand-challenge.org/) and extract it under `data/`. The folder passed to `--data` must contain `imagesTr_topbrain/` and `labelsTr_TB56/`. Put the UZH models in `data/pretrained/uzh_ta36`.
@@ -91,7 +98,7 @@ Predict one scan with the trained model:
 python scripts/infer_scan.py scan.nii.gz --modality ct --model-dir runs/resenc-m-tb56-lps-fold0/results/Dataset056_TB56Fold0/nnUNetTrainer_250epochs_SideSwap__nnUNetResEncUNetMPlans__3d_fullres
 ```
 
-The [published model folder](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-tb56) works as `--model-dir` too. An MRA scan of 475 × 570 × 149 voxels used about 31 GB of memory at its peak on Windows, counting RAM and page file together. Larger scans need more.
+The [published model folder](https://huggingface.co/Lopinx2/arterytrace-3d-resencm-tb56) works as `--model-dir` too. On Windows, three scans used 13 to 21 GB of memory at their peak, counting RAM and page file together. The largest MRA scan of the dataset used 16 GB.
 
 `--modality` (`ct` or `mr`) removes the classes that are never labeled in that scan type. To score a folder of validation masks, use `arterytrace evaluate --predictions <folder> --output <folder>`.
 

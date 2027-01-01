@@ -227,7 +227,9 @@ def main():
                     "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"):
             os.environ[key] = "1"
         os.environ["nnUNet_compile"] = "false"
-        prepare(manifest, digest, groups, RUN / "raw" / DATASET, RUN / "preprocessed" / DATASET)
+        # A finished run only needs its scores, so its prepared scans may be deleted.
+        if not (RUN / "evaluation/summary.json").is_file():
+            prepare(manifest, digest, groups, RUN / "raw" / DATASET, RUN / "preprocessed" / DATASET)
         run_experiment(digest, validation, args.trainer, RUN, pretrained_weights=args.pretrained_weights)
 
 

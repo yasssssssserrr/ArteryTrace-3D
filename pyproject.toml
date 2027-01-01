@@ -8,9 +8,11 @@ version = "0.2.0"
 description = "Brain vessel segmentation in CTA and MRA scans for TopBrain TB56"
 requires-python = ">=3.10,<3.11"
 dependencies = [
+    "filelock==4.1.0",
     "nibabel==5.1.0",
     "numpy==1.25.2",
     "scipy==1.11.4",
+    "SimpleITK==2.2.1",
     "torch==2.8.0",
 ]
 
